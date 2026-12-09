@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="ErgoVizyon">
-<meta name="app-version" content="20261209-1508">
+<meta name="app-version" content="20261209-1513">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>ErgoVizyon · Ergonomik Risk Analizi</title>
@@ -401,7 +401,8 @@
     .screen { height:auto; }
     .stats div { padding:0 14px; }
     .glass { width:190px; font-size:11.5px; }
-    .stage { aspect-ratio:var(--ar, 16/9); max-height:82vh; margin:0 auto; width:100%; }
+    .stage { aspect-ratio:var(--ar, 16/9); max-height:78vh; margin:0 auto; width:100%; }
+    .screen { padding-left:10px !important; padding-right:10px !important; }
     .charts { grid-template-columns:1fr; height:auto; order:3; }
     .main { display:contents; }
     .screen > header { order:0; } .main > .stage { order:1; } .screen > .bar { order:2; } .main > .side { order:3; } .charts { order:4 !important; }
@@ -903,7 +904,24 @@ function demoLandmarks(t) {
   return { landmarks: [P], worldLandmarks: [P.map(p => ({ x: (p.x - .5) * 1.6, y: (p.y - .95) * .9, z: p.z ?? 0 }))] };
 }
 const srcReady = () => DEMO ? true : video.readyState >= 2;
-const srcSize = () => DEMO ? [1280, 720] : [video.videoWidth, video.videoHeight];
+// Telefon dik tutulurken kamera yatay görüntü verirse: ortasını dik (3:4) kırp; hem çizim hem ölçüm bu kırpılmış kareyle yapılır
+const cropCv = document.createElement("canvas"), cropCx = cropCv.getContext("2d");
+const wantPortrait = () => innerHeight > innerWidth && innerWidth < 900;
+function cropRect() {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (DEMO || !vw || !wantPortrait() || vw <= vh) return null;
+  const cw = Math.min(vw, Math.round(vh * 3 / 4));
+  return [Math.round((vw - cw) / 2), 0, cw, vh];
+}
+let curSrc = video;
+function grabFrame() {
+  const r = cropRect();
+  if (!r) return (curSrc = video);
+  if (cropCv.width !== r[2] || cropCv.height !== r[3]) { cropCv.width = r[2]; cropCv.height = r[3]; }
+  cropCx.drawImage(video, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3]);
+  return (curSrc = cropCv);
+}
+const srcSize = () => { if (DEMO) return [1280, 720]; const r = cropRect(); return r ? [r[2], r[3]] : [video.videoWidth, video.videoHeight]; };
 
 // ======================================================================
 // Geometri
@@ -974,7 +992,7 @@ function drawBackdrop(W, H, now) {
   ctx.save();
   ctx.filter = document.documentElement.classList.contains("dark") ? "grayscale(1) contrast(1.2) brightness(.5)" : "saturate(.8) brightness(.95)";
   ctx.translate(W, 0); ctx.scale(-1, 1);           // ayna görüntü
-  ctx.drawImage(DEMO ? demoSrc : video, 0, 0, W, H);
+  ctx.drawImage(DEMO ? demoSrc : curSrc, 0, 0, W, H);
   ctx.restore();
   ctx.fillStyle = document.documentElement.classList.contains("dark") ? "rgba(15,17,21,.35)" : "rgba(15,17,21,.12)"; ctx.fillRect(0, 0, W, H);
 
@@ -1212,7 +1230,7 @@ function loop() {
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; cv.parentElement.style.setProperty("--ar", W + " / " + H); }
     S = Math.min(W, H) / 720;
     const ts = Math.max(Math.round(now), lastTs + 1); lastTs = ts;
-    const res = DEMO ? demoLandmarks(now) : landmarker.detectForVideo(video, ts);
+    const res = DEMO ? demoLandmarks(now) : landmarker.detectForVideo(grabFrame(), ts);
     drawBackdrop(W, H, now);
     const raw = {};
     let track = 0;
