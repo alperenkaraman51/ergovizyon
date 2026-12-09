@@ -1,0 +1,2162 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f6f4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ErgoVizyon">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>ErgoVizyon · Ergonomik Risk Analizi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  /* AÇIK tema (varsayılan) — aynı HUD dili, yüksek kontrast */
+  :root {
+    --lime:#ea580c; --acc:#f26a1b; --lime-dim:rgba(234,88,12,.35); --ok:#16a34a; --warn:#d97706; --bad:#dc2626;
+    --bg:#f6f6f4; --panel:#ffffff; --field:#f8f8f7; --track:#eeeeec; --grid:transparent;
+    --line:#ececea; --line2:#d6d6d2; --fg:#16181d; --mut:#6b6f78; --zone:rgba(234,88,12,.09); --glow:0;
+  }
+  /* KOYU tema */
+  html.dark {
+    --lime:#ff7a2f; --acc:#f26a1b; --lime-dim:rgba(255,122,47,.35); --ok:#22c55e; --warn:#fbbf24; --bad:#f87171;
+    --bg:#0f1115; --panel:#171a20; --field:#1e222a; --track:#262a33; --grid:transparent;
+    --line:#262a33; --line2:#363b46; --fg:#eceef2; --mut:#9aa0ab; --zone:rgba(255,122,47,.14); --glow:0;
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; }
+  body {
+    background:var(--bg); color:var(--fg); font-family:Rajdhani, "Segoe UI", sans-serif; font-weight:500; overflow-x:hidden;
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size:40px 40px;
+  }
+  html:not(.dark) .mscore, html:not(.dark) .status .lv { text-shadow:none !important; }
+  html:not(.dark) .gaugebar i, html:not(.dark) .card .gauge .n { box-shadow:none !important; }
+
+  /* ---------- 2 dk karşılaştırmalı analiz ---------- */
+  .runbox { position:absolute; left:16px; right:16px; top:14px; display:none; align-items:center; gap:14px;
+    background:rgba(255,255,255,.94); color:#1b2116; border:2px solid var(--acc); padding:8px 14px; z-index:3; }
+  .runbox.on { display:flex; }
+  .runbox .rt { font-weight:700; font-size:16px; letter-spacing:1.5px; white-space:nowrap; }
+  .runbox .rp { flex:1; height:12px; background:#e4e9de; border:1px solid #aab59d; position:relative; }
+  .runbox .rp i { position:absolute; left:0; top:0; bottom:0; background:#8cc63f; }
+  .runbox .rc { font-family:"Share Tech Mono", monospace; font-size:20px; }
+  .runbox button { font-family:Rajdhani, sans-serif; font-weight:700; letter-spacing:1px; border:1px solid #c62828; color:#c62828; background:#fff; padding:4px 12px; cursor:pointer; }
+  .cmp-cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px; margin-top:14px; }
+  .mc { border:1px solid var(--line); background:var(--panel); padding:12px 14px; border-top:5px solid var(--c); }
+  .mc .n { font-weight:700; font-size:20px; letter-spacing:2px; }
+  .mc .s { font-size:12px; color:var(--mut); }
+  .mc .v { font-weight:700; font-size:22px; color:var(--c); margin:8px 0 2px; letter-spacing:1px; }
+  .mc .st { display:grid; grid-template-columns:repeat(3, 1fr); gap:4px; margin:8px 0; text-align:center; }
+  .mc .st b { display:block; font-family:"Share Tech Mono", monospace; font-size:22px; }
+  .mc .st span { font-size:11px; color:var(--mut); letter-spacing:1px; }
+  .stack { display:flex; height:16px; border:1px solid var(--line2); overflow:hidden; }
+  .stack i { display:block; height:100%; }
+  .cmp-legend { display:flex; gap:18px; font-size:13px; color:var(--mut); margin:6px 0; flex-wrap:wrap; }
+  .cmp-legend i { display:inline-block; width:14px; height:10px; margin-right:6px; vertical-align:middle; }
+  .cmpchart { width:100%; display:block; }
+  table.cmp { width:100%; border-collapse:collapse; font-size:14.5px; }
+  table.cmp th { text-align:left; font-size:12px; letter-spacing:1px; color:var(--mut); border-bottom:2px solid var(--line2); padding:6px 8px; }
+  table.cmp td { border-bottom:1px solid var(--line); padding:7px 8px; vertical-align:top; }
+  table.cmp td.num { font-family:"Share Tech Mono", monospace; text-align:right; font-size:15px; }
+  .pill { display:inline-block; padding:1px 9px; font-weight:700; font-size:13px; letter-spacing:1px; color:#fff; background:var(--c); }
+  .insight { font-size:15px; line-height:1.6; }
+  .insight li { margin:4px 0; }
+  .empty { padding:26px; text-align:center; color:var(--mut); font-size:16px; border:1px dashed var(--line2); margin-top:14px; }
+  .bar select { font-family:Rajdhani, sans-serif; font-weight:700; font-size:13px; background:var(--field); color:var(--fg); border:1px solid var(--line2); padding:5px 6px; }
+  .bar button.go { background:var(--acc); color:#111; border-color:#7fa800; }
+  .mono { font-family:"Share Tech Mono", Consolas, monospace; }
+  .screen { height:100vh; min-height:640px; display:grid; grid-template-rows:auto 1fr auto auto; gap:12px; padding:14px 18px; }
+
+  /* ---------- risk yöntemleri ---------- */
+  .risk { padding:20px 18px 40px; border-top:1px solid var(--line); }
+  .risk h2 { margin:0; font-weight:500; font-size:26px; letter-spacing:3px; }
+  .rgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(460px, 1fr)); gap:14px; margin-top:14px; }
+  .rgrid .panel { padding:12px 14px; }
+  .wide { grid-column:1 / -1; }
+  .mheads { display:flex; gap:28px; flex-wrap:wrap; margin:4px 0 10px; }
+  .mh { display:flex; align-items:center; gap:14px; }
+  .mscore { font-size:58px; line-height:.9; color:var(--c); text-shadow:0 0 16px var(--c); min-width:48px; }
+  .mlabel { font-size:16px; font-weight:700; color:var(--c); letter-spacing:1px; }
+  .msrc { font-size:12.5px; color:var(--mut); letter-spacing:.5px; margin-top:3px; }
+  table.bd { width:100%; border-collapse:collapse; font-size:14px; }
+  table.bd th { text-align:left; font-size:11.5px; letter-spacing:1px; color:var(--mut); font-weight:600; border-bottom:1px solid var(--line2); padding:3px 6px; }
+  table.bd td { border-bottom:1px solid var(--line); padding:3px 6px; vertical-align:top; }
+  table.bd td.s { text-align:right; color:var(--lime); font-family:"Share Tech Mono", monospace; font-size:14px; white-space:nowrap; }
+  table.bd td.s.diff { color:var(--warn); }
+  table.bd td.ref { color:var(--mut); font-size:12px; white-space:nowrap; }
+  table.bd tr.sum td { font-weight:700; background:var(--zone); }
+  .mod { color:var(--warn); font-size:11.5px; margin-left:6px; }
+  .src-tag { font-size:10.5px; font-weight:700; letter-spacing:1px; padding:0 5px; border:1px solid var(--line2); color:var(--mut); white-space:nowrap; }
+  .src-tag.KAMERA { border-color:var(--lime); color:var(--lime); }
+  .src-tag.MANUEL { border-color:var(--warn); color:var(--warn); }
+  .src-tag.MİKROFON { border-color:#5ad1ff; color:#5ad1ff; }
+  .form { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:8px 14px; font-size:14px; }
+  .form label { display:flex; flex-direction:column; gap:3px; color:var(--mut); letter-spacing:.3px; }
+  .form label.ck { flex-direction:row; align-items:center; gap:7px; color:var(--fg); }
+  .form select, .form input[type=number] { background:var(--field); color:var(--fg); border:1px solid var(--line2); padding:4px 6px; font-family:Rajdhani, sans-serif; font-size:13.5px; }
+  .form input[type=checkbox] { accent-color:var(--lime); }
+  details { margin-top:10px; border-top:1px dashed var(--line2); padding-top:8px; }
+  summary { cursor:pointer; font-weight:700; font-size:13px; letter-spacing:1.5px; color:var(--lime); margin-bottom:8px; }
+  .note { font-size:13.5px; color:var(--mut); line-height:1.6; }
+  .note b { color:var(--fg); }
+  .warnbox { border:1px solid var(--warn); color:var(--warn); padding:6px 10px; font-size:12.5px; margin:8px 0; }
+  .srcbox { border-left:3px solid var(--lime); padding:4px 10px; margin:6px 0; font-size:13px; }
+  .srcbox .who { color:var(--lime); font-weight:700; letter-spacing:1px; }
+  .gaugebar { position:relative; height:16px; border:1px solid var(--line2); background:var(--field); margin:4px 0 10px; }
+  .gaugebar i { position:absolute; left:0; top:0; bottom:0; width:0; background:var(--c, var(--lime)); box-shadow:0 0 8px var(--c, var(--lime)); transition:width .12s; }
+  .gaugebar span { position:absolute; right:6px; top:0; font-size:12px; line-height:14px; }
+  .btn { font-family:Rajdhani, sans-serif; font-weight:700; font-size:12.5px; letter-spacing:1.2px; background:transparent; color:var(--fg); border:1px solid var(--line2); padding:5px 10px; cursor:pointer; }
+  .btn:hover { border-color:var(--lime); color:var(--lime); }
+
+  /* ---------- header ---------- */
+  header { display:flex; align-items:flex-end; gap:42px; border-bottom:1px solid var(--line); padding-bottom:10px; }
+  h1 { margin:0; font-weight:500; font-size:30px; letter-spacing:3px; line-height:1; }
+  .sub { font-size:13px; letter-spacing:1.5px; color:var(--mut); margin-top:6px; }
+  .sub b { color:var(--lime); font-weight:600; }
+  .readouts { display:flex; gap:34px; }
+  .ro .v { font-size:24px; line-height:1; }
+  .ro .k { font-size:11.5px; font-weight:700; letter-spacing:1.5px; color:var(--lime); margin-top:3px; }
+  .ticks { flex:1; height:14px; align-self:center;
+    background:repeating-linear-gradient(90deg, var(--line2) 0 1px, transparent 1px 12px); opacity:.6; }
+
+  /* ---------- main ---------- */
+  .main { display:grid; grid-template-columns:280px 1fr 280px; gap:14px; min-height:0; }
+  .panel { position:relative; border:1px solid var(--line); background:var(--panel); padding:10px 12px; min-height:0; overflow:hidden; }
+  .panel::before, .panel::after { content:""; position:absolute; width:10px; height:10px; border:1px solid var(--lime); }
+  .panel::before { top:-1px; left:-1px; border-right:0; border-bottom:0; }
+  .panel::after { bottom:-1px; right:-1px; border-left:0; border-top:0; }
+  .ph { display:flex; align-items:center; gap:8px; margin:4px 0 10px; }
+  .ph .t { background:var(--fg); color:var(--bg); font-weight:700; font-size:13px; letter-spacing:1px; padding:2px 8px; }
+  .ph .tag { border:1px solid var(--line2); color:var(--mut); font-size:11px; padding:1px 6px; letter-spacing:1px; }
+  .ph .tag.on { border-color:var(--lime); color:var(--lime); }
+  .side { display:flex; flex-direction:column; gap:14px; }
+
+  .card { display:grid; grid-template-columns:86px 1fr; align-items:center; gap:4px 10px;
+          border:1px solid var(--line); padding:6px 8px; position:relative; }
+  .card::before { content:""; position:absolute; left:-1px; top:-1px; border-left:6px solid var(--c, var(--lime)); border-bottom:6px solid transparent; }
+  .card .num { font-size:30px; line-height:1; color:var(--c, var(--lime)); }
+  .card .num small { font-size:14px; margin-left:2px; }
+  .card .lab { font-size:14px; font-weight:700; letter-spacing:1px; }
+  .card .tgt { font-size:11.5px; color:var(--mut); letter-spacing:1px; }
+  .card .gauge { grid-column:1 / -1; position:relative; height:6px; background:var(--track); border:1px solid var(--line); }
+  .card .gauge .z { position:absolute; top:0; bottom:0; background:var(--zone); border-left:1px solid var(--lime-dim); border-right:1px solid var(--lime-dim); }
+  .card .gauge .n { position:absolute; top:-3px; bottom:-3px; width:3px; background:var(--c, var(--lime)); box-shadow:0 0 6px var(--c, var(--lime)); transition:left .1s; }
+  .card.na { opacity:.35; }
+  .card.na .n { display:none; }
+
+  .stage { position:relative; border:1px solid var(--line); background:#000; min-height:0; display:flex; align-items:center; justify-content:center; }
+  .stage canvas { width:100%; height:100%; object-fit:contain; display:block; }
+  .idle { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; text-align:center; }
+  .idle .big { font-size:26px; letter-spacing:2px; color:#ff7a2f; font-weight:800; }
+  .idle .small { font-size:14px; color:#cfd8c4; letter-spacing:1px; }
+
+  .status { border:1px solid var(--line); padding:10px; text-align:center; }
+  .status .lv { font-size:34px; font-weight:700; letter-spacing:6px; color:var(--c, var(--mut)); text-shadow:0 0 14px var(--c, transparent); }
+  .status .st { font-size:13px; color:var(--mut); letter-spacing:1px; }
+  .kv { display:grid; grid-template-columns:1fr auto; gap:6px 10px; font-size:14px; font-weight:600; letter-spacing:1px; margin-top:4px; }
+  .kv span:nth-child(odd) { color:var(--mut); }
+  .kv span:nth-child(even) { color:var(--lime); }
+
+  /* ---------- charts ---------- */
+  .charts { display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; height:170px; }
+  .charts .panel { display:flex; flex-direction:column; padding-bottom:8px; }
+  .charts canvas { flex:1; width:100%; min-height:0; }
+  .legend { font-size:12px; letter-spacing:1px; color:var(--mut); display:flex; gap:12px; }
+  .legend i { display:inline-block; width:14px; height:2px; vertical-align:middle; margin-right:5px; }
+
+  /* ---------- bottom bar ---------- */
+  .bar { display:flex; gap:8px; align-items:center; border-top:1px solid var(--line); padding-top:10px; }
+  .bar button { font-family:Rajdhani, sans-serif; font-weight:700; font-size:13px; letter-spacing:1.5px; background:transparent;
+    color:var(--fg); border:1px solid var(--line2); padding:5px 14px; cursor:pointer; }
+  .bar button:hover { border-color:var(--lime); color:var(--lime); }
+  .bar button.on { background:var(--acc); color:#111; border-color:#7fa800; }
+  .bar button:disabled { opacity:.4; cursor:default; }
+  .bar .sp { flex:1; height:8px; background:repeating-linear-gradient(90deg, var(--line2) 0 1px, transparent 1px 8px); opacity:.5; }
+  .bar .hint { font-size:13px; letter-spacing:.2px !important; color:var(--mut); letter-spacing:1px; }
+
+  /* =====================================================================
+     SİTE GÖRÜNÜMÜ — beyaz zemin, turuncu vurgu, yuvarlak kartlar
+     ===================================================================== */
+  html { scroll-behavior:smooth; scroll-padding-top:76px; }
+  body { font-family:"Plus Jakarta Sans", "Segoe UI", sans-serif; font-weight:500;
+    background:radial-gradient(1200px 600px at 85% -10%, rgba(242,106,27,.10), transparent 60%), var(--bg); }
+  html.dark body { background:radial-gradient(1200px 600px at 85% -10%, rgba(242,106,27,.14), transparent 60%), var(--bg); }
+  .panel, .mc, .status, .card, .stage, .runbox, .empty { border-radius:14px; }
+  .panel { border:1px solid var(--line); box-shadow:0 1px 2px rgba(16,24,40,.04), 0 8px 24px rgba(16,24,40,.05); }
+  .panel::before, .panel::after, .card::before, .ticks, .bar .sp { display:none !important; }
+  .ph .t { background:rgba(242,106,27,.11); color:var(--lime); border-radius:999px; padding:3px 11px; font-size:12px; letter-spacing:.6px; }
+  .ph .tag { border-radius:999px; letter-spacing:.3px; }
+  .card { border:1px solid var(--line); background:var(--field); border-left:4px solid var(--c, var(--line2)); }
+  .card .num { color:var(--c, var(--mut)); font-weight:700; }
+  .card .lab, .ph .t, .kv, .sub, .ro .k, .card .tgt, summary, table.bd th, .legend { letter-spacing:.4px !important; }
+  .card .gauge, .gaugebar { border-radius:999px; border:0; overflow:hidden; }
+  .card .gauge { overflow:visible; }
+  .card .gauge .n { border-radius:2px; }
+  .status { background:var(--field); border:1px solid var(--line); }
+  .status .lv { letter-spacing:2px; font-weight:800; }
+  .kv span:nth-child(even) { color:var(--fg); font-weight:700; }
+  .stage { overflow:hidden; border:0; box-shadow:0 12px 40px rgba(16,24,40,.18); }
+  .form select, .form input[type=number] { border-radius:9px; padding:7px 9px; font-family:inherit; }
+  .btn, .bar button, .bar select { border-radius:999px !important; font-family:inherit !important; letter-spacing:.3px !important; padding:8px 15px !important; font-weight:700; }
+  .bar button { border:1px solid var(--line2); background:var(--panel); }
+  .bar button:hover, .btn:hover { border-color:var(--lime); color:var(--lime); }
+  .bar button.on, .bar button.go { background:var(--acc); color:#fff; border-color:var(--acc); box-shadow:0 6px 16px rgba(242,106,27,.28); }
+  .bar button.on:hover, .bar button.go:hover { color:#fff; filter:brightness(1.05); }
+  .bar { border-top:0; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:10px 12px; flex-wrap:wrap; box-shadow:0 8px 24px rgba(16,24,40,.05); }
+  .bar .hint { flex:1 1 220px; text-align:right; }
+  header { border-bottom:0; padding-bottom:0; }
+  h1 { font-weight:800; font-size:26px; letter-spacing:.5px; }
+  .ro .v { font-weight:700; }
+  .risk { border-top:0; padding:56px max(18px, calc((100vw - 1320px)/2)) 30px; }
+  .risk h2, .sec-h { font-weight:800; font-size:34px; letter-spacing:-.5px; margin:0; }
+  .risk h2::before, .sec-k { display:block; }
+  .src-tag { border-radius:999px; }
+  .mc { box-shadow:0 8px 24px rgba(16,24,40,.06); border-top-width:4px; }
+  .pill { border-radius:999px; }
+  .runbox { border:0; box-shadow:0 10px 30px rgba(0,0,0,.25); }
+  .runbox .rp { border:0; border-radius:999px; overflow:hidden; }
+  .runbox .rp i { background:var(--acc); }
+  .runbox button { border-radius:999px; }
+  .empty { background:var(--panel); }
+  .screen { height:auto; min-height:0; display:flex; flex-direction:column; gap:14px; padding:24px max(18px, calc((100vw - 1500px)/2)) 16px; }
+  .main { height:clamp(640px, 76vh, 780px); grid-template-columns:290px 1fr 290px; }
+  .main .side .panel { overflow:auto; }
+  .charts { height:180px; }
+  .mscore { font-weight:700; }
+
+  /* ---- üst menü ---- */
+  body { padding-left:env(safe-area-inset-left); padding-right:env(safe-area-inset-right); }
+  .topnav { position:sticky; top:0; z-index:20; height:calc(64px + env(safe-area-inset-top)); padding-top:env(safe-area-inset-top) !important; display:flex; align-items:center; gap:28px;
+    padding:0 max(22px, calc((100vw - 1320px)/2)); background:color-mix(in srgb, var(--bg) 82%, transparent);
+    backdrop-filter:blur(12px); border-bottom:1px solid var(--line); }
+  .logo { font-weight:800; font-size:22px; letter-spacing:-.5px; color:var(--fg); text-decoration:none; display:flex; align-items:center; gap:2px; }
+  .logo b { color:var(--lime); }
+  .logo svg { margin-right:6px; }
+  .topnav nav { display:flex; gap:26px; margin:0 auto; }
+  .topnav nav a { color:var(--mut); text-decoration:none; font-size:14.5px; font-weight:600; padding:6px 0; border-bottom:2px solid transparent; }
+  .topnav nav a:hover, .topnav nav a.act { color:var(--fg); border-bottom-color:var(--lime); }
+  .cta { display:inline-flex; align-items:center; gap:10px; background:var(--acc); color:#fff; border:0; border-radius:999px;
+    padding:12px 22px; font:700 14.5px "Plus Jakarta Sans", sans-serif; cursor:pointer; text-decoration:none; box-shadow:0 8px 20px rgba(242,106,27,.3); }
+  .cta:hover { filter:brightness(1.06); }
+  .cta.sm { padding:9px 18px; font-size:13.5px; }
+  .cta.ghost { background:transparent; color:var(--fg); box-shadow:none; padding-left:6px; }
+  .cta.ghost .play { width:42px; height:42px; border-radius:50%; border:1px solid var(--line2); display:grid; place-items:center; color:var(--lime); background:var(--panel); }
+  .cta.ghost small { display:block; color:var(--mut); font-weight:500; font-size:12px; }
+
+  /* ---- giriş ---- */
+  .hero { display:grid; grid-template-columns:1.05fr 1fr; gap:30px; align-items:center; min-height:calc(100vh - 64px);
+    padding:30px max(22px, calc((100vw - 1320px)/2)) 40px; }
+  .chip { display:inline-flex; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--line); border-radius:999px;
+    padding:7px 14px; font-size:13px; font-weight:600; box-shadow:0 4px 14px rgba(16,24,40,.05); }
+  .chip i { width:9px; height:9px; border-radius:50%; background:var(--acc); }
+  .hero h1 { font-size:clamp(40px, 5.4vw, 74px); line-height:1.02; letter-spacing:-2px; margin:22px 0 18px; font-weight:800; }
+  .hero h1 span { color:var(--lime); display:block; }
+  .hero p.lead { font-size:17px; line-height:1.6; color:var(--mut); max-width:520px; margin:0 0 28px; }
+  .hero .acts { display:flex; gap:18px; align-items:center; flex-wrap:wrap; }
+  .stats { display:flex; gap:0; margin-top:40px; flex-wrap:wrap; }
+  .stats div { padding:0 24px; border-left:1px solid var(--line2); }
+  .stats div:first-child { padding-left:0; border-left:0; }
+  .stats b { display:block; font-size:28px; font-weight:800; letter-spacing:-.5px; }
+  .stats span { font-size:13px; color:var(--mut); }
+  .visual { position:relative; aspect-ratio:1/1; max-height:620px; justify-self:center; width:100%; }
+  .visual svg.fig { position:absolute; inset:0; width:100%; height:100%; }
+  .glass { position:absolute; display:flex; gap:12px; align-items:flex-start; background:color-mix(in srgb, var(--panel) 78%, transparent);
+    backdrop-filter:blur(10px); border:1px solid var(--line); border-radius:16px; padding:13px 15px; width:230px;
+    box-shadow:0 14px 34px rgba(16,24,40,.10); font-size:12.5px; color:var(--mut); line-height:1.45; }
+  .glass b { display:block; color:var(--fg); font-size:14px; margin-bottom:2px; }
+  .glass .ic { flex:0 0 38px; height:38px; border-radius:11px; background:rgba(242,106,27,.12); color:var(--lime); display:grid; place-items:center; font-weight:800; }
+  .glass .num { font:700 22px "Share Tech Mono", monospace; color:var(--lime); }
+
+  /* ---- adımlar ---- */
+  .steps { display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; margin-top:22px; }
+  .step { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:22px; box-shadow:0 8px 24px rgba(16,24,40,.05); }
+  .step .k { width:40px; height:40px; border-radius:12px; background:var(--acc); color:#fff; display:grid; place-items:center; font-weight:800; margin-bottom:14px; }
+  .step b { font-size:17px; display:block; margin-bottom:6px; }
+  .step p { margin:0; color:var(--mut); font-size:14px; line-height:1.6; }
+  .sec-k { color:var(--lime); font-weight:700; font-size:13px; letter-spacing:1.5px; text-transform:uppercase; margin-bottom:6px; }
+
+  /* ---- fiyatlandırma ---- */
+  .bill { display:inline-flex; background:var(--panel); border:1px solid var(--line); border-radius:999px; padding:4px; margin-top:18px; }
+  .bill button { border:0; background:transparent; padding:9px 18px; border-radius:999px; font:700 13.5px "Plus Jakarta Sans", sans-serif; color:var(--mut); cursor:pointer; }
+  .bill button.on { background:var(--fg); color:var(--bg); }
+  .bill em { font-style:normal; color:var(--ok); font-size:12px; margin-left:4px; }
+  .plans { display:grid; grid-template-columns:repeat(3, 1fr); gap:18px; margin-top:26px; align-items:stretch; }
+  .plan { position:relative; background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:28px 26px; display:flex; flex-direction:column;
+    box-shadow:0 8px 24px rgba(16,24,40,.05); }
+  .plan.pop { border:2px solid var(--acc); box-shadow:0 20px 50px rgba(242,106,27,.18); }
+  .plan .badge { position:absolute; top:-13px; left:26px; background:var(--acc); color:#fff; font-size:12px; font-weight:700; padding:4px 12px; border-radius:999px; }
+  .plan h3 { margin:0; font-size:19px; font-weight:800; }
+  .plan .d { color:var(--mut); font-size:13.5px; margin:6px 0 18px; min-height:40px; line-height:1.5; }
+  .plan .price { font-size:42px; font-weight:800; letter-spacing:-1.5px; }
+  .plan .price small { font-size:15px; color:var(--mut); font-weight:600; letter-spacing:0; }
+  .plan .yr { font-size:12.5px; color:var(--ok); min-height:18px; margin-bottom:18px; }
+  .plan ul { list-style:none; padding:0; margin:0 0 24px; display:grid; gap:10px; font-size:14px; flex:1; }
+  .plan li { display:flex; gap:10px; align-items:flex-start; }
+  .plan li::before { content:"✓"; flex:0 0 20px; height:20px; border-radius:50%; background:rgba(22,163,74,.12); color:var(--ok); font-size:12px; font-weight:800; display:grid; place-items:center; }
+  .plan li.no { color:var(--mut); }
+  .plan li.no::before { content:"–"; background:var(--track); color:var(--mut); }
+  .plan .cta { justify-content:center; }
+  .plan:not(.pop) .cta { background:var(--fg); color:var(--bg); box-shadow:none; }
+  .toast { position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(30px); opacity:0; transition:.25s; z-index:50;
+    background:var(--fg); color:var(--bg); padding:13px 20px; border-radius:12px; font-size:14px; max-width:560px; box-shadow:0 14px 34px rgba(0,0,0,.25); }
+  .toast.on { opacity:1; transform:translateX(-50%); }
+  footer.site { padding:40px max(22px, calc((100vw - 1320px)/2)); color:var(--mut); font-size:13.5px; display:flex; justify-content:space-between; gap:20px; flex-wrap:wrap; border-top:1px solid var(--line); margin-top:30px; }
+
+  /* ---- risk yöntemleri: sade özet + akademik ayrıntı ---- */
+  .lead2 { font-size:16.5px; line-height:1.7; color:var(--mut); max-width:900px; margin:12px 0 18px; }
+  .lead2 b { color:var(--fg); }
+  .howread { display:flex; gap:22px; flex-wrap:wrap; font-size:14px; color:var(--mut); margin-bottom:20px; }
+  .howread i { display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:7px; vertical-align:-1px; }
+  .howread b { color:var(--fg); }
+  .mtabs { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:14px; }
+  .mtab { text-align:left; cursor:pointer; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px 18px; font:inherit; color:var(--fg);
+    box-shadow:0 6px 18px rgba(16,24,40,.05); transition:transform .15s, box-shadow .15s, border-color .15s; position:relative; }
+  .mtab:hover { transform:translateY(-2px); box-shadow:0 12px 26px rgba(16,24,40,.09); }
+  .mtab.on { border:2px solid var(--acc); padding:15px 17px; box-shadow:0 14px 34px rgba(242,106,27,.16); }
+  .mtab .tn { font-weight:800; font-size:18px; }
+  .mtab .tq { font-size:13px; color:var(--mut); margin:3px 0 12px; min-height:36px; line-height:1.4; }
+  .mtab .tr { display:flex; align-items:baseline; justify-content:space-between; gap:6px; }
+  .mtab .ts { font:700 30px "Share Tech Mono", monospace; color:var(--c); }
+  .mtab .tl { font-size:12px; font-weight:800; color:#fff; background:var(--c); padding:3px 10px; border-radius:999px; white-space:nowrap; }
+  .mtab .tbar { height:6px; border-radius:999px; background:var(--track); margin-top:10px; overflow:hidden; }
+  .mtab .tbar i { display:block; height:100%; background:var(--c); border-radius:999px; }
+  .mpane { display:grid; grid-template-columns:1.15fr 1fr; gap:16px; margin-top:16px; }
+  .mpane .panel { padding:20px 22px; }
+  .bigline { display:flex; align-items:center; gap:18px; margin:6px 0 14px; }
+  .bigscore { font-size:64px; line-height:.9; font-weight:700; color:var(--c); min-width:90px; white-space:nowrap; }
+  .bigscore small { font-size:20px; color:var(--mut); }
+  .mverdict { font-size:22px; font-weight:800; color:var(--c); }
+  .msub { font-size:13.5px; color:var(--mut); margin-top:3px; }
+  .scale { position:relative; margin:26px 0 30px; }
+  .scale .bands { display:flex; height:12px; border-radius:999px; overflow:hidden; }
+  .scale .bands i { display:block; height:100%; }
+  .scale .ticks2 { position:relative; height:18px; font:12px "Share Tech Mono", monospace; color:var(--mut); }
+  .scale .ticks2 span { position:absolute; top:4px; transform:translateX(-50%); white-space:nowrap; }
+  .scale .mk { position:absolute; top:-7px; width:4px; height:26px; background:var(--fg); border-radius:2px; transform:translateX(-50%); transition:left .25s; box-shadow:0 0 0 3px var(--panel); }
+  .scale .mk::after { content:"SİZ"; position:absolute; top:-18px; left:50%; transform:translateX(-50%); font:800 10px "Plus Jakarta Sans", sans-serif; color:var(--fg); letter-spacing:1px; }
+  .scale .bl { display:flex; font-size:11.5px; color:var(--mut); margin-top:2px; }
+  .scale .bl span { text-align:center; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; padding:0 2px; }
+  .todo { background:color-mix(in srgb, var(--c) 9%, var(--panel)); border:1px solid color-mix(in srgb, var(--c) 30%, transparent); border-radius:12px; padding:12px 14px; font-size:14.5px; line-height:1.55; }
+  .todo b { color:var(--c); display:block; font-size:12px; letter-spacing:1px; margin-bottom:3px; }
+  .ftitle { font-weight:800; font-size:15px; margin:20px 0 10px; }
+  .mfactors { display:grid; grid-template-columns:120px 1fr; gap:18px; align-items:start; }
+  .bodymap { width:120px; }
+  .bodymap * { fill:var(--track); stroke:var(--panel); stroke-width:2; transition:fill .25s; }
+  .bodymap.off { display:none; }
+  .mfactors.nobody { grid-template-columns:1fr; }
+  .flist { display:grid; gap:9px; }
+  .fi { display:grid; grid-template-columns:1fr auto; gap:2px 10px; align-items:center; }
+  .fi .fn { font-weight:700; font-size:14px; }
+  .fi .fm { font-size:12.5px; color:var(--mut); grid-column:1; }
+  .fi .fs { grid-row:1 / span 2; grid-column:2; font:700 15px "Share Tech Mono", monospace; color:var(--c); text-align:right; }
+  .fi .fb { grid-column:1 / -1; height:6px; border-radius:999px; background:var(--track); overflow:hidden; }
+  .fi .fb i { display:block; height:100%; background:var(--c); border-radius:999px; }
+  .fi .tagk { font-size:10px; font-weight:700; padding:1px 6px; border-radius:999px; margin-left:6px; vertical-align:1px; border:1px solid var(--line2); color:var(--mut); }
+  .fi .tagk.KAMERA { border-color:var(--lime); color:var(--lime); }
+  .mname { font-size:20px; font-weight:800; }
+  .mname small { display:block; font-size:13px; color:var(--mut); font-weight:600; margin-top:2px; }
+  .mdesc { font-size:15px; line-height:1.7; margin:10px 0 16px; }
+  .kvs { display:grid; gap:10px; }
+  .kvs div { display:grid; grid-template-columns:150px 1fr; gap:10px; font-size:14px; border-top:1px solid var(--line); padding-top:9px; }
+  .kvs span, .formula span, .cite span { color:var(--mut); font-size:12px; font-weight:700; letter-spacing:.8px; text-transform:uppercase; }
+  .kvs b { font-weight:600; }
+  .formula, .cite { margin-top:16px; border-top:1px solid var(--line); padding-top:12px; }
+  .formula div { font:14px/1.7 "Share Tech Mono", monospace; background:var(--field); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-top:6px; }
+  .cite div { font-size:13.5px; line-height:1.65; margin-top:6px; }
+  .cite div p { margin:0 0 6px; padding-left:12px; border-left:3px solid var(--acc); }
+  .mdetail { margin-top:16px; display:grid; gap:12px; }
+  details.acc { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 18px; margin:0; }
+  details.acc > summary { font-size:15.5px; font-weight:800; color:var(--fg); letter-spacing:0 !important; margin:0; list-style:none; display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  details.acc > summary::before { content:"+"; width:22px; height:22px; border-radius:50%; background:rgba(242,106,27,.12); color:var(--lime); display:inline-grid; place-items:center; font-weight:800; flex:0 0 22px; }
+  details.acc[open] > summary::before { content:"−"; }
+  details.acc > summary small { font-weight:500; color:var(--mut); font-size:13px; }
+  details.acc[open] > summary { margin-bottom:14px; }
+  .mblk { display:none; } .mblk.on { display:block; }
+  .gtitle { font-weight:800; font-size:14px; margin:18px 0 8px; padding-top:14px; border-top:1px solid var(--line); }
+  .camline { padding:0 4px; }
+  .gloss { margin:0; display:grid; grid-template-columns:auto 1fr; gap:8px 16px; font-size:14px; line-height:1.5; }
+  .gloss dt { font-weight:800; }
+  .gloss dd { margin:0; color:var(--mut); }
+
+  /* ---- dar ekran ---- */
+  @media (max-width: 1100px) {
+    .hero { grid-template-columns:1fr; min-height:auto; }
+    .visual { max-width:560px; }
+    .main { grid-template-columns:1fr; height:auto; }
+    .main .stage { order:-1; }
+    .rgrid { grid-template-columns:1fr !important; }
+    .rgrid > *, .panel { min-width:0; }
+    .panel { overflow-x:auto; }
+    .screen { height:auto; }
+    .stats div { padding:0 14px; }
+    .glass { width:190px; font-size:11.5px; }
+    .stage { aspect-ratio:16/9; }
+    .charts { grid-template-columns:1fr; height:auto; }
+    .charts .panel { height:170px; }
+    .plans, .steps { grid-template-columns:1fr; }
+    .mtabs { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; }
+    .mtab { padding:13px 13px; } .mtab.on { padding:12px; }
+    .mtab .tr { flex-wrap:wrap; } .mtab .ts { font-size:24px; }
+    .bigscore { font-size:52px; }
+    .mpane { grid-template-columns:1fr; }
+    .kvs div { grid-template-columns:1fr; gap:2px; }
+    .gloss { grid-template-columns:1fr; }
+    .gloss dd { margin-bottom:6px; }
+    .topnav nav { display:none; }
+    .topnav .cta { margin-left:auto; }
+    header { flex-wrap:wrap; gap:16px; }
+    .readouts { flex-wrap:wrap; gap:18px; }
+  }
+</style>
+</head>
+<body>
+<div class="topnav">
+  <a class="logo" href="#home"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="12" fill="#f26a1b"/><path d="M13 5v7l5 5" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="13" cy="5.5" r="2.2" fill="#fff"/></svg>Ergo<b>Vizyon</b></a>
+  <nav>
+    <a href="#home" class="act">Ana Sayfa</a><a href="#app">Analiz</a><a href="#compare">Karşılaştırma</a>
+    <a href="#risk">Yöntemler</a><a href="#env">Çevre</a><a href="#pricing">Fiyatlar</a>
+  </nav>
+  <a class="cta sm" href="#app" id="navStart">Analize Başla →</a>
+</div>
+
+<section class="hero" id="home">
+  <div>
+    <span class="chip"><i></i>Kamerayla ergonomik risk analizi</span>
+    <h1>Duruşunuzu Ölçün,<span>Riski Önceden Görün</span></h1>
+    <p class="lead">ErgoVizyon bilgisayar kameranızla eklem açılarınızı anlık ölçer; REBA, RULA, NIOSH ve BAuA yöntemleriyle riski hesaplar,
+      gürültü, ışık ve iklim koşullarını da değerlendirir. Görüntü bilgisayarınızdan çıkmaz.</p>
+    <div class="acts">
+      <button class="cta" id="heroStart" type="button">Ücretsiz Analize Başla →</button>
+      <a class="cta ghost" href="?demo#app"><span class="play">▶</span><span>Demoyu İzle<small>kamerasız, 1 tık</small></span></a>
+    </div>
+    <div class="stats">
+      <div><b>4</b><span>Risk yöntemi</span></div>
+      <div><b>33</b><span>Vücut noktası</span></div>
+      <div><b>4</b><span>Çevre kriteri</span></div>
+      <div><b>%100</b><span>Yerel işleme</span></div>
+    </div>
+  </div>
+  <div class="visual" aria-hidden="true">
+    <svg class="fig" viewBox="0 0 600 600">
+      <defs>
+        <radialGradient id="hg" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#ffb489"/><stop offset=".55" stop-color="#ffe3d2"/><stop offset="1" stop-color="#ffe3d2" stop-opacity="0"/></radialGradient>
+        <linearGradient id="rb" x1="0" x2="1"><stop offset="0" stop-color="#ff8a3d"/><stop offset="1" stop-color="#e8500a"/></linearGradient>
+        <path id="ribbon" d="M40,430 C160,330 330,520 560,360"/>
+      </defs>
+      <circle cx="300" cy="290" r="270" fill="url(#hg)"/>
+      <!-- masa ve ekran -->
+      <rect x="350" y="300" width="200" height="12" rx="6" fill="#16181d"/>
+      <rect x="455" y="190" width="10" height="110" fill="#16181d"/>
+      <rect x="400" y="150" width="130" height="85" rx="10" fill="#16181d"/>
+      <rect x="408" y="158" width="114" height="69" rx="6" fill="#ff7a2f" opacity=".25"/>
+      <!-- sandalye -->
+      <path d="M180,250 L170,420 M170,420 L330,420" stroke="#c9c9c4" stroke-width="10" stroke-linecap="round" fill="none"/>
+      <!-- iskelet -->
+      <g stroke="#16181d" stroke-width="9" stroke-linecap="round" fill="none">
+        <path d="M228,402 L240,260"/>               <!-- gövde -->
+        <path d="M240,260 L262,214"/>               <!-- boyun -->
+        <path d="M244,272 L300,338 L392,296"/>      <!-- kol -->
+        <path d="M228,402 L350,408 L352,520"/>      <!-- bacak -->
+      </g>
+      <circle cx="272" cy="190" r="34" fill="#16181d"/>
+      <g fill="#fff" stroke="#f26a1b" stroke-width="4">
+        <circle cx="240" cy="260" r="8"/><circle cx="300" cy="338" r="8"/><circle cx="392" cy="296" r="8"/>
+        <circle cx="228" cy="402" r="8"/><circle cx="350" cy="408" r="8"/><circle cx="262" cy="214" r="7"/>
+      </g>
+      <!-- açı yayları -->
+      <path d="M240,222 A38,38 0 0 1 255,226" stroke="#f26a1b" stroke-width="5" fill="none"/>
+      <path d="M278,312 A34,34 0 0 0 330,324" stroke="#f26a1b" stroke-width="5" fill="none"/>
+      <g font-family="Share Tech Mono, monospace" font-size="20" font-weight="700" fill="#e8500a">
+        <text x="186" y="222">22°</text><text x="300" y="380">94°</text>
+      </g>
+      <!-- şerit -->
+      <use href="#ribbon" stroke="url(#rb)" stroke-width="34" fill="none" stroke-linecap="round" opacity=".95"/>
+      <text font-family="Plus Jakarta Sans, sans-serif" font-size="15" font-weight="700" fill="#fff" letter-spacing="2">
+        <textPath href="#ribbon" startOffset="6%">REBA · RULA · NIOSH · BAuA · GÜRÜLTÜ · IŞIK · ISIL KONFOR</textPath></text>
+    </svg>
+    <div class="glass" style="right:0; top:6%"><span class="ic">◎</span><div><b>Postür Analizi</b>Boyun, gövde, kol, bilek açıları canlı ölçülür</div></div>
+    <div class="glass" style="right:-2%; top:38%"><span class="ic">≋</span><div><b>4 Yöntem Yan Yana</b>2 dakikalık kayıtla REBA · RULA · NIOSH · BAuA</div></div>
+    <div class="glass" style="left:0; bottom:3%"><span class="ic">☀</span><div><b>Çevresel Ergonomi</b>Gürültü, aydınlatma, ısıl konfor, hava</div></div>
+  </div>
+</section>
+
+<section class="risk" id="how" style="padding-top:10px">
+  <div class="sec-k">Nasıl çalışır</div>
+  <div class="sec-h">Üç adımda ergonomik rapor</div>
+  <div class="steps">
+    <div class="step"><div class="k">1</div><b>Kamerayı başlatın</b><p>Bilgisayar kamerası iskeletinizi bulur; yandan çekim en doğru açıları verir. KALİBRE ET ile dik duruşunuzu kaydedin.</p></div>
+    <div class="step"><div class="k">2</div><b>2 dakika çalışın</b><p>ANALİZ BAŞLAT'a basın ve normal işinizi yapın. Her yöntem saniyede iki kez hesaplanır.</p></div>
+    <div class="step"><div class="k">3</div><b>Karşılaştırın</b><p>REBA, RULA, NIOSH ve BAuA sonuçlarını zaman çizelgesi, ortak ölçek grafiği ve tabloda görün; CSV olarak indirin.</p></div>
+  </div>
+</section>
+
+<div class="screen" id="app">
+<header>
+  <div>
+    <h1>ERGONOMİ ANALİZİ</h1>
+    <div class="sub"><b>◆</b> POSTÜR &nbsp;·&nbsp; <b>◆</b> KOL KİNEMATİĞİ &nbsp;·&nbsp; YEREL İŞLEME</div>
+  </div>
+  <div class="readouts">
+    <div class="ro"><div class="v mono" id="roFps">--</div><div class="k">FPS</div></div>
+    <div class="ro"><div class="v mono" id="roTrack">--</div><div class="k">İZLEME %</div></div>
+    <div class="ro"><div class="v" id="roMode">ÖN</div><div class="k">MOD</div></div>
+    <div class="ro"><div class="v" id="roCal">YOK</div><div class="k">KALİBRASYON</div></div>
+    <div class="ro"><div class="v mono" id="roGood">--</div><div class="k">İYİ DURUŞ %</div></div>
+  </div>
+  <div class="ticks"></div>
+</header>
+
+<div class="main">
+  <div class="side">
+    <div class="panel" style="flex:0 0 auto">
+      <div class="ph"><span class="t">POSTÜR</span><span class="tag on" id="postTag">ÖN</span></div>
+      <div id="postCards" style="display:grid; gap:8px"></div>
+    </div>
+    <div class="panel" style="flex:1">
+      <div class="ph"><span class="t">SOL KOL</span><span class="tag">L-ARM</span></div>
+      <div id="leftCards" style="display:grid; gap:8px"></div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <canvas id="stage" width="1280" height="720"></canvas>
+    <div class="runbox" id="runbox">
+      <span class="rt">● ANALİZ KAYDEDİLİYOR</span>
+      <div class="rp"><i id="runProg"></i></div>
+      <span class="rc" id="runClock">0:00 / 2:00</span>
+      <button id="runStop" type="button">DURDUR</button>
+    </div>
+    <div class="idle" id="idle">
+      <div class="big">SİSTEM HAZIR</div>
+      <div class="small">Alttaki <b style="color:var(--lime)">KAMERAYI BAŞLAT</b> düğmesine basın · görüntü yalnızca tarayıcınızda işlenir</div>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="panel" style="flex:1">
+      <div class="ph"><span class="t">SAĞ KOL</span><span class="tag">R-ARM</span></div>
+      <div id="rightCards" style="display:grid; gap:8px"></div>
+    </div>
+    <div class="panel" style="flex:0 0 auto">
+      <div class="ph"><span class="t">DURUM</span><span class="tag" id="alertTag">UYARI 10 SN</span></div>
+      <div class="status"><div class="lv" id="lv">—</div><div class="st" id="lvSub">bekleniyor</div></div>
+      <div class="kv">
+        <span>OTURUM</span><span class="mono" id="kvSess">0:00</span>
+        <span>KÖTÜ SÜRE</span><span class="mono" id="kvBad">0:00</span>
+        <span>KÖTÜ SERİ</span><span class="mono" id="kvStreak">0 sn</span>
+        <span>REBA</span><span class="mono" id="kvReba">--</span>
+        <span>RULA</span><span class="mono" id="kvRula">--</span>
+        <span>NIOSH Kİ</span><span class="mono" id="kvNiosh">--</span>
+        <span>BAuA</span><span class="mono" id="kvBaua">--</span>
+        <span>GÜRÜLTÜ</span><span class="mono" id="kvNoise">--</span>
+        <span>AYDINLATMA</span><span class="mono" id="kvLight">--</span>
+        <span>ISIL (PMV)</span><span class="mono" id="kvTherm">--</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="charts">
+  <div class="panel"><div class="ph"><span class="t" id="c1t">POSTÜR</span><span class="legend" id="c1l"></span></div><canvas id="c1"></canvas></div>
+  <div class="panel"><div class="ph"><span class="t">DİRSEK AÇISI</span><span class="legend" id="c2l"></span></div><canvas id="c2"></canvas></div>
+  <div class="panel"><div class="ph"><span class="t">OMUZ AÇILMASI</span><span class="legend" id="c3l"></span></div><canvas id="c3"></canvas></div>
+</div>
+
+<div class="bar">
+  <button id="start" class="on">KAMERAYI BAŞLAT</button>
+  <button id="mFront" class="on">ÖN MOD</button>
+  <button id="mSide">YAN MOD</button>
+  <button id="calib">KALİBRE ET</button>
+  <button id="reset">SIFIRLA</button>
+  <button id="sound" class="on">SES: AÇIK</button>
+  <button id="mic">MİKROFON</button>
+  <button id="runBtn" class="go">▶ ANALİZ BAŞLAT</button>
+  <select id="runDur" title="Analiz süresi">
+    <option value="30">30 sn</option><option value="60">1 dk</option><option value="120" selected>2 dk</option><option value="300">5 dk</option>
+  </select>
+  <button id="toCmp">KARŞILAŞTIRMA ↓</button>
+  <button id="toRisk">YÖNTEMLER ↓</button>
+  <button id="toEnv">ÇEVRE ↓</button>
+  <button id="theme">KOYU TEMA</button>
+  <div class="sp"></div>
+  <span class="hint" id="hint"></span>
+</div>
+</div>
+
+<section class="risk" id="compare">
+  <h2>YÖNTEM KARŞILAŞTIRMASI</h2>
+  <div class="sub" style="margin-top:6px">REBA · RULA · NIOSH · BAuA LMM-SZ aynı zaman diliminde, saniyede 2 kez kaydedilir ve yan yana karşılaştırılır</div>
+  <div id="cmpBody"><div class="empty">Henüz analiz yapılmadı. Kamerayı başlatıp alttaki <b>▶ ANALİZ BAŞLAT</b> düğmesine basın (varsayılan süre 2 dakika).
+    Analiz boyunca normal çalışma hareketlerinizi yapın; süre bitince sonuçlar burada görünür.</div></div>
+</section>
+
+<section class="risk" id="risk">
+  <div class="sec-k">Yöntemler</div>
+  <div class="sec-h">Ergonomik Risk Yöntemleri</div>
+  <p class="lead2">Bu yöntemler, bir işin <b>kaslar, eklemler ve bel</b> için ne kadar zorlayıcı olduğunu bilimsel tablolarla puanlar.
+    Her biri farklı bir soruyu yanıtlar: <b>duruşum doğru mu</b>, <b>kaldırdığım yük güvenli mi</b>, <b>ittiğim araba beni zorluyor mu</b>?
+    Aşağıdan bir yöntem seçin; sonucu, nedenini ve ne yapmanız gerektiğini sade bir dille görün. Hesabın akademik ayrıntısı her yöntemin altında açılabilir.</p>
+
+  <div class="howread">
+    <span><i style="background:var(--ok)"></i><b>Düşük risk</b> — şimdilik değişiklik gerekmez</span>
+    <span><i style="background:var(--warn)"></i><b>Orta risk</b> — iyileştirme planlanmalı</span>
+    <span><i style="background:var(--bad)"></i><b>Yüksek risk</b> — kısa sürede önlem alınmalı</span>
+  </div>
+
+  <div class="mtabs" id="mtabs" role="tablist"></div>
+
+  <div class="mpane" id="mpane">
+    <div class="mres panel">
+      <div class="ph"><span class="t">SONUÇ</span><span class="tag" id="mSrcTag"></span></div>
+      <div class="bigline"><div class="bigscore mono" id="mScore">--</div><div><div class="mverdict" id="mVerdict"></div><div class="msub" id="mScaleTxt"></div></div></div>
+      <div class="scale" id="mScale"></div>
+      <div class="todo" id="mTodo"></div>
+      <div class="ftitle" id="mFactTitle">Puanı oluşturan etkenler</div>
+      <div class="mfactors">
+        <svg class="bodymap" id="bodyMap" viewBox="0 0 120 220" aria-label="Vücut bölgelerine göre risk">
+          <circle id="bp-head" cx="60" cy="20" r="14"/>
+          <rect id="bp-neck" x="54" y="34" width="12" height="12" rx="4"/>
+          <rect id="bp-trunk" x="38" y="47" width="44" height="66" rx="12"/>
+          <rect id="bp-ua-l" x="20" y="50" width="14" height="44" rx="7" transform="rotate(12 27 50)"/>
+          <rect id="bp-ua-r" x="86" y="50" width="14" height="44" rx="7" transform="rotate(-12 93 50)"/>
+          <rect id="bp-la-l" x="12" y="94" width="12" height="38" rx="6" transform="rotate(8 18 94)"/>
+          <rect id="bp-la-r" x="96" y="94" width="12" height="38" rx="6" transform="rotate(-8 102 94)"/>
+          <circle id="bp-wr-l" cx="14" cy="138" r="7"/>
+          <circle id="bp-wr-r" cx="106" cy="138" r="7"/>
+          <rect id="bp-leg-l" x="40" y="116" width="17" height="96" rx="8"/>
+          <rect id="bp-leg-r" x="63" y="116" width="17" height="96" rx="8"/>
+        </svg>
+        <div class="flist" id="mFactors"></div>
+      </div>
+    </div>
+
+    <div class="mabout panel">
+      <div class="ph"><span class="t">BU YÖNTEM NEDİR?</span></div>
+      <div class="mname" id="mName"></div>
+      <p class="mdesc" id="mDesc"></p>
+      <div class="kvs">
+        <div><span>Ne zaman kullanılır</span><b id="mWhen"></b></div>
+        <div><span>Neye bakar</span><b id="mLooks"></b></div>
+        <div><span>Kameranın ölçtüğü</span><b id="mCam"></b></div>
+        <div><span>Elle girilen</span><b id="mManual"></b></div>
+      </div>
+      <div class="formula"><span>Hesap mantığı</span><div id="mFormula"></div></div>
+      <div class="cite"><span>Akademik dayanak</span><div id="mCite"></div></div>
+    </div>
+  </div>
+
+  <div class="mdetail">
+    <details class="acc" id="accCalc"><summary>Adım adım hesap — makale tablolarıyla <small>her satırda ölçüm, puan, veri kaynağı ve tablo numarası</small></summary>
+      <div class="mblk" data-m="reba"><div class="mheads" id="rebaHead"></div><div id="rebaWarn"></div><div id="rebaTable"></div></div>
+      <div class="mblk" data-m="rula"><div class="mheads" id="rulaHead"></div><div id="rulaTable"></div></div>
+      <div class="mblk" data-m="niosh"><div class="mheads" id="nioshHead"></div><div id="nioshTable"></div></div>
+      <div class="mblk" data-m="baua"><div class="mheads" id="bauaHead"></div><div id="bauaTable"></div></div>
+    </details>
+    <details class="acc"><summary>Görev bilgilerini düzenle <small>kameranın göremediği bilgiler: yük, kavrama, sıklık, araç…</small></summary>
+      <div class="mblk" data-m="reba"><div class="form" id="formReba"></div></div>
+      <div class="mblk" data-m="rula"><div class="form" id="formRula"></div></div>
+      <div class="mblk" data-m="niosh"><div class="form" id="formNiosh"></div></div>
+      <div class="mblk" data-m="baua"><div class="form" id="formBaua"></div></div>
+      <div class="gtitle">Tüm yöntemler için ortak</div>
+      <div class="form" id="formOrtak"></div>
+      <details style="margin-top:12px"><summary>Kamera bir açıyı göremezse kullanılacak değerler</summary><div class="form" id="formFallback"></div></details>
+    </details>
+    <div class="note camline" id="camNote"></div>
+  </div>
+
+  <div class="rgrid" style="margin-top:22px">
+    <div class="panel">
+      <div class="ph"><span class="t">TERİMLER SÖZLÜĞÜ</span></div>
+      <dl class="gloss">
+        <dt>Fleksiyon / Ekstansiyon</dt><dd>Eklemin öne bükülmesi / geriye açılması. Örn. 20° gövde fleksiyonu = 20° öne eğilme.</dd>
+        <dt>Abdüksiyon</dt><dd>Kolun gövdeden yana doğru açılması.</dd>
+        <dt>Statik duruş</dt><dd>Aynı pozisyonda 1 dakikadan uzun kalmak; kaslar dinlenemediği için puanı artırır.</dd>
+        <dt>Kavrama</dt><dd>Yükün tutma yerinin kalitesi: sap varsa iyi, kaygan ya da tutacaksızsa kötü.</dd>
+        <dt>RWL</dt><dd>Önerilen Ağırlık Sınırı: o koşullarda sağlıklı çalışanların neredeyse tamamının 8 saat boyunca güvenle kaldırabileceği ağırlık.</dd>
+        <dt>Kaldırma İndeksi (Kİ)</dt><dd>Kaldırılan yük ÷ RWL. 1'in üstü, yükün o koşullar için fazla olduğunu gösterir.</dd>
+        <dt>H, V, D, A</dt><dd>NIOSH değişkenleri: elin ayak bileklerine yatay uzaklığı, yerden yüksekliği, dikey taşıma mesafesi ve gövde dönme açısı.</dd>
+        <dt>Kas-iskelet sistemi rahatsızlığı (KİSR)</dt><dd>Bel, boyun, omuz, bilek gibi bölgelerde zorlanmaya bağlı ağrı ve hasar; bu yöntemlerin önlemeye çalıştığı sorun.</dd>
+      </dl>
+    </div>
+
+    <div class="panel">
+      <div class="ph"><span class="t">KAYNAKLAR VE YÖNTEM NOTLARI</span></div>
+      <div class="srcbox"><div class="who">[A] AYDIN (2021)</div><div class="note" id="srcA"></div>
+        <div class="note">Kullanılan: <b>NIOSH</b> Tablo 1–6, Denk. (1)–(2) ve risk eşikleri (s.420) · <b>REBA</b> Ek-1, Ek-2, Ek-3, Ek-4, Tablo 7</div></div>
+      <div class="srcbox"><div class="who">[B] KURTEŞ &amp; AYDIN (2024)</div><div class="note" id="srcB"></div>
+        <div class="note">Kullanılan: <b>REBA</b> Şekil 1–2, Tablo 1–4 · <b>RULA</b> Bölüm 3.2, Tablo 5–8 · <b>NIOSH</b> Tablo 9–14 · <b>BAuA LMM-SZ</b> Tablo 15–18, Şekil 3–4</div></div>
+      <details style="margin-top:10px"><summary>Yöntem notları ve sınırlılıklar</summary>
+      <div class="note">
+        <b>Makaleler arası farklar (REBA):</b> Tablo A'da gövde 1 / boyun 2 / bacak 4 hücresi [A]'da 4, [B]'de 5 ·
+        Tablo B'de üst kol 3, 4 ve 6 satırları farklı · [A] Ek-4'te C tablosunun eksenleri ters etiketlenmiş (satır = B puanı). Uygulama iki tablo setiyle de ayrı hesaplar.<br>
+        <b>Tarafımızdan seçilen eşikler (makalede sayısal değer yok):</b> "dik duruş" ve "nötr bilek" &lt; 5° · yana eğilme / boyun eğilmesi &gt; 10° · gövde dönmesi &gt; 20° ·
+        kol abdüksiyonu &gt; 20° · bilek yana sapması &gt; 15° · otomatik statik duruş = son 60 sn'de açılar 10°'den az değişti ·
+        BAuA beden konumu: eğilme ≥10° + dönme ≥10° → 6, eğilme &gt;30° veya çömelme → 4, eğilme/dönme ≥10° → 2, aksi 1.<br>
+        <b>Sınırlar:</b> Tek kameradan 3B tahmin yaklaşıktır; en güvenilir sonuç kamera yandan ve tüm vücut kadrajdayken alınır. Kalça görünmezse gövde dik kabul edilir ve gövde açısı manuel değerden gelir.
+        NIOSH için ayaklar ve eller kadrajda olmalıdır; olmazsa H, V, A manuel girilir. Bu araç bir ön değerlendirme aracıdır; resmî risk değerlendirmesinin yerine geçmez.
+      </div></details>
+    </div>
+  </div>
+</section>
+
+<section class="risk" id="env">
+  <h2>ÇEVRESEL ERGONOMİ</h2>
+  <div class="sub" style="margin-top:6px">Gürültü mikrofonla, aydınlatma göstergesi kamerayla canlı ölçülür · lüks, sıcaklık, nem, CO₂ gibi ölçüm cihazı gerektiren değerler elle girilir ·
+    bu kriterler iki makalede yoktur; kaynakları her satırda ve en alttaki kartta yazar</div>
+  <div class="mheads" id="envSummary" style="margin-top:12px"></div>
+
+  <div class="rgrid">
+    <div class="panel">
+      <div class="ph"><span class="t">GÜRÜLTÜ</span><span class="tag on">GÜRÜLTÜ YÖNETMELİĞİ · ASR A3.7</span></div>
+      <div class="mheads" id="noiseHead"></div>
+      <div class="gaugebar"><i id="noiseBar"></i><span id="noiseNow" class="mono"></span></div>
+      <div id="noiseTable"></div>
+      <details open><summary>GİRDİLER VE KALİBRASYON</summary>
+        <div class="form" id="formEnvNoise"></div>
+        <div class="form" style="margin-top:8px">
+          <label>Referans ölçer değeri dB(A)<input type="number" step="any" id="noiseRef" placeholder="ör. 45"></label>
+          <label>&nbsp;<button class="btn" id="noiseCalBtn" type="button">KALİBRE ET (ŞİMDİKİ = REFERANS)</button></label>
+          <label>&nbsp;<button class="btn" id="noiseReset" type="button">LEQ SIFIRLA</button></label>
+        </div>
+        <div class="note" style="margin-top:6px">Bilgisayar mikrofonu kalibre değildir. Telefonda bir ses ölçer uygulaması ya da gerçek bir ses seviye ölçerle aynı anda ölçüp değeri yukarıya yazın ve KALİBRE ET'e basın. Tarayıcının yankı/gürültü bastırması kapalı açılır.</div>
+      </details>
+    </div>
+
+    <div class="panel">
+      <div class="ph"><span class="t">AYDINLATMA</span><span class="tag on">TS EN 12464-1</span></div>
+      <div class="mheads" id="lightHead"></div>
+      <div id="lightTable"></div>
+      <details open><summary>GİRDİLER</summary><div class="form" id="formEnvLight"></div></details>
+    </div>
+
+    <div class="panel">
+      <div class="ph"><span class="t">ISIL KONFOR</span><span class="tag on">TS EN ISO 7730 · ASR A3.5</span></div>
+      <div class="mheads" id="thermHead"></div>
+      <div id="thermTable"></div>
+      <details open><summary>GİRDİLER</summary><div class="form" id="formEnvTherm"></div></details>
+    </div>
+
+    <div class="panel">
+      <div class="ph"><span class="t">HAVA KALİTESİ</span><span class="tag on">ASR A3.6</span></div>
+      <div class="mheads" id="airHead"></div>
+      <div id="airTable"></div>
+      <details open><summary>GİRDİLER</summary><div class="form" id="formEnvAir"></div>
+        <div class="note" style="margin-top:6px">Sıcaklık ve nem ISIL KONFOR kartındaki değerlerden alınır.</div></details>
+    </div>
+
+    <div class="panel wide">
+      <div class="ph"><span class="t">ÇEVRESEL KRİTERLERİN KAYNAKLARI</span></div>
+      <div class="note" id="envSources"></div>
+      <div class="note" style="margin-top:8px">
+        <b>Not:</b> Bu kriterler Aydın (2021) ve Kurteş & Aydın (2024) makalelerinde yer almaz (Kurteş & Aydın'ın literatür bölümünde Kırcı (2018)'nin ses, aydınlatma ve ısıl konfor ölçtüğü belirtilir).
+        Değerler yürürlükteki yönetmelik ve standartlardan alınmıştır; resmi bir değerlendirmede standardın güncel baskısıyla karşılaştırın.
+        <b>YORUM</b> etiketli bantlar (aydınlatmada %75 bandı, kamera parlaklık/arka ışık eşikleri, %30 alt nem sınırı, gürültüde +3 dB bandı) tarafımızdan seçilmiştir.
+        Mikrofon ve kamera ölçümleri kalibre cihaz yerine geçmez; gösterge niteliğindedir.
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="risk" id="pricing" style="text-align:center">
+  <div class="sec-k">Fiyatlandırma</div>
+  <div class="sec-h">İhtiyacınıza uygun aylık plan</div>
+  <p class="note" style="max-width:620px; margin:10px auto 0">Tek kişilik masa başı kontrolünden İSG ekiplerinin çoklu çalışan değerlendirmesine kadar. İstediğiniz zaman iptal edin.</p>
+  <div class="bill" id="bill"><button type="button" class="on" data-b="m">Aylık</button><button type="button" data-b="y">Yıllık<em>2 ay bedava</em></button></div>
+  <div class="plans" style="text-align:left">
+    <div class="plan">
+      <h3>Başlangıç</h3><div class="d">Kendi duruşunu merak eden bireysel kullanıcılar için.</div>
+      <div class="price" data-m="0" data-y="0"></div><div class="yr"></div>
+      <ul><li>Canlı açı ölçümü (boyun, gövde, kol, bilek)</li><li>Anlık REBA ve RULA puanı</li><li>30 saniyelik analiz</li><li>Kötü duruş sesli uyarısı</li>
+        <li class="no">4 yöntem karşılaştırma raporu</li><li class="no">CSV dışa aktarma</li><li class="no">Çevresel ergonomi</li></ul>
+      <button class="cta" type="button" data-plan="Başlangıç">Ücretsiz Başla</button>
+    </div>
+    <div class="plan pop">
+      <span class="badge">En çok tercih edilen</span>
+      <h3>Profesyonel</h3><div class="d">Ergonomi uzmanları, fizyoterapistler ve uzaktan çalışanlar için.</div>
+      <div class="price" data-m="299" data-y="2990"></div><div class="yr"></div>
+      <ul><li>Başlangıç planındaki her şey</li><li>REBA · RULA · NIOSH · BAuA karşılaştırması</li><li>5 dakikaya kadar analiz, sınırsız sayıda</li>
+        <li>Zaman çizelgesi ve ortak ölçek grafikleri</li><li>CSV dışa aktarma</li><li>Gürültü, aydınlatma, ısıl konfor, hava kalitesi</li></ul>
+      <button class="cta" type="button" data-plan="Profesyonel">Profesyonel'e Geç →</button>
+    </div>
+    <div class="plan">
+      <h3>Kurumsal</h3><div class="d">İSG birimleri ve çok çalışanlı işyerleri için.</div>
+      <div class="price" data-m="1499" data-y="14990"></div><div class="yr"></div>
+      <ul><li>Profesyonel planındaki her şey</li><li>25 çalışana kadar ayrı profil</li><li>İş istasyonu bazında karşılaştırma</li>
+        <li>Kurum logolu PDF rapor</li><li>İSG uzmanı paneli</li><li>Öncelikli destek ve kurulum</li></ul>
+      <button class="cta" type="button" data-plan="Kurumsal">Satış Ekibiyle Görüş</button>
+    </div>
+  </div>
+  <p class="note" style="margin-top:16px">Fiyatlara KDV dahil değildir.</p>
+</section>
+
+<footer class="site">
+  <div><a class="logo" href="#home" style="font-size:18px">Ergo<b>Vizyon</b></a><div style="margin-top:6px">Görüntü yalnızca tarayıcınızda işlenir, hiçbir sunucuya gönderilmez.</div></div>
+  <div>Yöntem kaynakları: Aydın (2021) · Kurteş &amp; Aydın (2024) · çevresel kriterler: ilgili yönetmelik ve standartlar</div>
+</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+// Modül betiği hiç çalışmazsa (dosya olarak açılma, eski tarayıcı) kullanıcıya nedenini göster
+window.addEventListener("load", () => setTimeout(() => {
+  if (window.__appReady) return;
+  const big = document.querySelector("#idle .big"), small = document.querySelector("#idle .small");
+  if (!big) return;
+  big.textContent = "SAYFA YÜKLENEMEDİ";
+  small.innerHTML = location.protocol === "file:"
+    ? "Sayfa dosya olarak açılmış. Bir web sunucusu üzerinden (http://127.0.0.1:8770 ya da https adresi) açın."
+    : "Betik dosyaları yüklenemedi. Ctrl+F5 ile yenileyin; sürmezse F12 → Console'daki kırmızı hatayı iletin.";
+}, 1500));
+</script>
+<script type="module">
+let PoseLandmarker, FilesetResolver; // MediaPipe, KAMERAYI BAŞLAT'a basınca yüklenir
+import * as RISK from "./risk.js?v=4";
+import * as ENV from "./env.js?v=4";
+
+// ======================================================================
+// Ayarlar
+// ======================================================================
+const COL = { lime:"#ff7a2f", ok:"#34d399", warn:"#fbbf24", bad:"#f87171", white:"#f4f4f5", dim:"rgba(244,244,245,.6)" };
+const LVC = [COL.ok, COL.warn, COL.bad];
+const LVT = ["İYİ", "DİKKAT", "KÖTÜ"];
+const ALERT_SEC = 10;
+
+const thr = (g, w) => v => v < g ? 0 : v < w ? 1 : 2;
+const range = (lo, hi, tol) => v => (v >= lo && v <= hi) ? 0 : (v >= lo - tol && v <= hi + tol) ? 1 : 2;
+
+// zone: gauge üzerindeki ideal bölge; max: gauge/grafik ölçeği
+const DEFS = {
+  boyun:     { lab:"BOYUN EĞİMİ",     short:"BOYUN",     u:"°", lv:thr(20,30), zone:[0,20],  max:60,  tgt:"HEDEF < 20°" },
+  govde:     { lab:"GÖVDE EĞİMİ",     short:"GÖVDE",     u:"°", lv:thr(10,20), zone:[0,10],  max:40,  tgt:"HEDEF < 10°" },
+  omuz:      { lab:"OMUZ EĞİMİ",      short:"OMUZ HATTI",u:"°", lv:thr(4,8),   zone:[0,4],   max:20,  tgt:"HEDEF < 4°" },
+  bas:       { lab:"BAŞ YANA EĞİM",   short:"BAŞ",       u:"°", lv:thr(8,15),  zone:[0,8],   max:30,  tgt:"HEDEF < 8°" },
+  bas_dusme: { lab:"BAŞ DÜŞMESİ",     short:"BAŞ DÜŞME", u:"%", lv:thr(10,20), zone:[0,10],  max:40,  tgt:"KALİBRASYONA GÖRE < %10" },
+  yakinlik:  { lab:"EKRANA YAKINLIK", short:"YAKINLIK",  u:"%", lv:thr(10,20), zone:[0,10],  max:40,  tgt:"KALİBRASYONA GÖRE < %10" },
+};
+for (const [s, name] of [["l","SOL"],["r","SAĞ"]]) {
+  DEFS[s+"_omuz"]   = { lab:"OMUZ AÇILMASI", short:name+" OMUZ",   u:"°", lv:thr(25,45),       zone:[0,25],   max:180, tgt:"KOL-GÖVDE · HEDEF < 25°" };
+  DEFS[s+"_dirsek"] = { lab:"DİRSEK AÇISI",  short:name+" DİRSEK", u:"°", lv:range(80,120,15), zone:[80,120], max:180, tgt:"İÇ AÇI · HEDEF 80–120°" };
+  DEFS[s+"_bilek"]  = { lab:"BİLEK SAPMASI", short:name+" BİLEK",  u:"°", lv:thr(15,30),       zone:[0,15],   max:60,  tgt:"DÜZ BİLEK · HEDEF < 15°" };
+}
+const POST_KEYS = { front:["omuz","bas","bas_dusme","yakinlik"], side:["boyun","govde"] };
+
+// MediaPipe nokta indeksleri
+const NOSE=0, L_EAR=7, R_EAR=8, L_SH=11, R_SH=12, L_EL=13, R_EL=14, L_WR=15, R_WR=16, L_IX=19, R_IX=20, L_HIP=23, R_HIP=24;
+const BONES = [[L_SH,R_SH],[L_SH,L_EL],[L_EL,L_WR],[L_WR,L_IX],[R_SH,R_EL],[R_EL,R_WR],[R_WR,R_IX],
+               [L_SH,L_HIP],[R_SH,R_HIP],[L_HIP,R_HIP],[NOSE,L_EAR],[NOSE,R_EAR]];
+
+// ======================================================================
+// Durum
+// ======================================================================
+const $ = id => document.getElementById(id);
+// video sayfada olmalı (kopuk video öğesi bazı Chrome sürümlerinde kare üretmez); görünmez tutulur
+const video = document.createElement("video"); video.playsInline = true; video.muted = true; video.autoplay = true;
+video.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none;";
+document.body.appendChild(video);
+const cv = $("stage"), ctx = cv.getContext("2d");
+let landmarker, mode = "front", calib = null, calibUntil = 0, calibSamples = [];
+let goodT = 0, badT = 0, sessT = 0, badSince = null, lastAlert = 0, prev = performance.now(), lastTs = -1;
+let fps = 0, soundOn = true, audioCtx;
+const ema = {}, history = [];
+const HIST_MS = 20000;
+
+// ?demo : kamera olmadan sentetik iskeletle arayüzü gösterir
+const DEMO = new URLSearchParams(location.search).has("demo");
+const demoSrc = document.createElement("canvas"); demoSrc.width = 1280; demoSrc.height = 720;
+function demoLandmarks(t) {
+  const s = t / 1000, P = Array.from({ length: 33 }, () => ({ x: .5, y: .5, visibility: 0 }));
+  const set = (i, x, y, z = 0) => (P[i] = { x, y, z, visibility: .99 });
+  const arm = (sh, el, wr, ix, side, a1, a2, a3) => {
+    const [sx, sy] = [P[sh].x, P[sh].y], ex = sx + side * .16 * Math.sin(a1), ey = sy + .28 * Math.cos(a1);
+    const wx = ex + side * .14 * Math.sin(a1 + a2), wy = ey + .25 * Math.cos(a1 + a2);
+    const ez = -.12 * (1 + Math.sin(s * .6)), wz = ez - .15;
+    set(el, ex, ey, ez); set(wr, wx, wy, wz);
+    const hx = wx + side * .05 * Math.sin(a1 + a2 + a3), hy = wy + .09 * Math.cos(a1 + a2 + a3);
+    set(ix, hx, hy, wz - .04); set(ix - 2, hx - side * .02, hy + .01, wz - .04);   // işaret + serçe parmak
+  };
+  const lean = .03 * Math.sin(s * .5);
+  set(L_SH, .6, .45 + lean * .3); set(R_SH, .4, .45 - lean * .3);
+  set(L_EAR, .545, .26 + lean, .02); set(R_EAR, .455, .26 + lean * 1.2, .02); set(NOSE, .5, .27 + lean, -.1 - lean * 2);
+  set(L_HIP, .57, .95); set(R_HIP, .43, .95);
+  arm(L_SH, L_EL, L_WR, L_IX, 1, .3 + .5 * (1 + Math.sin(s * .7)) / 2, 1.4 + .4 * Math.sin(s), .25 * Math.sin(s * 1.3));
+  arm(R_SH, R_EL, R_WR, R_IX, -1, .2 + .15 * Math.sin(s * .4), 1.6 + .3 * Math.sin(s * .8 + 1), .1);
+  const g = demoSrc.getContext("2d"); const gr = g.createRadialGradient(640, 300, 50, 640, 360, 800);
+  gr.addColorStop(0, "#556"); gr.addColorStop(1, "#111"); g.fillStyle = gr; g.fillRect(0, 0, 1280, 720);
+  // dünya koordinatları (metre, kalça merkezli) — kabaca 1,6 m genişlikte kadraj
+  return { landmarks: [P], worldLandmarks: [P.map(p => ({ x: (p.x - .5) * 1.6, y: (p.y - .95) * .9, z: p.z ?? 0 }))] };
+}
+const srcReady = () => DEMO ? true : video.readyState >= 2;
+const srcSize = () => DEMO ? [1280, 720] : [video.videoWidth, video.videoHeight];
+
+// ======================================================================
+// Geometri
+// ======================================================================
+const deg = r => r * 180 / Math.PI;
+const sub = (a, b) => [a[0]-b[0], a[1]-b[1]];
+const len = a => Math.hypot(a[0], a[1]);
+const dist = (a, b) => len(sub(a, b));
+const mid = (a, b) => [(a[0]+b[0])/2, (a[1]+b[1])/2];
+const add = (a, d, k) => [a[0]+d[0]*k, a[1]+d[1]*k];
+const norm = a => { const l = len(a) || 1; return [a[0]/l, a[1]/l]; };
+function angleBetween(u, v) {
+  const c = (u[0]*v[0] + u[1]*v[1]) / ((len(u) || 1) * (len(v) || 1));
+  return deg(Math.acos(Math.max(-1, Math.min(1, c))));
+}
+const UP = [0,-1], DOWN = [0,1];
+
+// ======================================================================
+// Ölçüm — her ölçüm bir değer ve çizim tarifi üretir
+//   draw: { B:köşe, A:ölçülen kol ucu, C:referans ucu, ref:true ise referans kesikli }
+// ======================================================================
+function refAngle(out, key, B, A, dir, refLen) {
+  out[key] = { v: angleBetween(sub(A, B), dir), d: { B, A, C: add(B, dir, refLen ?? dist(A, B)), ref:true } };
+}
+
+function measureArms(p, v, out) {
+  for (const [s, SH, EL, WR, IX] of [["l",L_SH,L_EL,L_WR,L_IX], ["r",R_SH,R_EL,R_WR,R_IX]]) {
+    if (v[SH] > .5 && v[EL] > .5) refAngle(out, s+"_omuz", p[SH], p[EL], DOWN);
+    if (v[SH] > .5 && v[EL] > .5 && v[WR] > .5)
+      out[s+"_dirsek"] = { v: angleBetween(sub(p[SH], p[EL]), sub(p[WR], p[EL])), d: { B:p[EL], A:p[SH], C:p[WR], ref:false } };
+    if (v[EL] > .5 && v[WR] > .5 && v[IX] > .5)
+      refAngle(out, s+"_bilek", p[WR], p[IX], norm(sub(p[WR], p[EL])), Math.max(dist(p[WR], p[IX]) * 1.4, 30));
+  }
+}
+
+function measureSide(p, v, out) {
+  const l = v[L_EAR] + v[L_SH] + v[L_HIP], r = v[R_EAR] + v[R_SH] + v[R_HIP];
+  const [ear, sh, hip] = l >= r ? [L_EAR, L_SH, L_HIP] : [R_EAR, R_SH, R_HIP];
+  if (v[ear] > .5 && v[sh] > .5) refAngle(out, "boyun", p[sh], p[ear], UP);
+  if (v[sh] > .5 && v[hip] > .5) refAngle(out, "govde", p[hip], p[sh], UP);
+}
+
+function frontFeatures(p, v) {
+  if (Math.min(v[L_SH], v[R_SH]) < .5) return null;
+  const w = dist(p[L_SH], p[R_SH]); if (w < 1) return null;
+  const shMid = mid(p[L_SH], p[R_SH]);
+  const head = Math.min(v[L_EAR], v[R_EAR]) > .5 ? mid(p[L_EAR], p[R_EAR]) : p[NOSE];
+  return { shWidth: w, headHeight: (shMid[1] - head[1]) / w, shMid, head };
+}
+
+function measureFront(p, v, out) {
+  const horiz = (a, b) => [Math.sign(b[0] - a[0]) || 1, 0];
+  if (Math.min(v[L_SH], v[R_SH]) > .5) refAngle(out, "omuz", p[L_SH], p[R_SH], horiz(p[L_SH], p[R_SH]));
+  if (Math.min(v[L_EAR], v[R_EAR]) > .5) refAngle(out, "bas", p[L_EAR], p[R_EAR], horiz(p[L_EAR], p[R_EAR]));
+  const f = frontFeatures(p, v);
+  if (f && calib) {
+    out.bas_dusme = { v: Math.max(0, (calib.headHeight - f.headHeight) / calib.headHeight * 100), d: { B:f.shMid, A:f.head } };
+    out.yakinlik  = { v: Math.max(0, (f.shWidth - calib.shWidth) / calib.shWidth * 100), d: null };
+  }
+}
+
+// ======================================================================
+// Sahne çizimi
+// ======================================================================
+let S = 1; // ölçek (1280 genişliğe göre)
+
+function drawBackdrop(W, H, now) {
+  ctx.save();
+  ctx.filter = document.documentElement.classList.contains("dark") ? "grayscale(1) contrast(1.2) brightness(.5)" : "saturate(.8) brightness(.95)";
+  ctx.translate(W, 0); ctx.scale(-1, 1);           // ayna görüntü
+  ctx.drawImage(DEMO ? demoSrc : video, 0, 0, W, H);
+  ctx.restore();
+  ctx.fillStyle = document.documentElement.classList.contains("dark") ? "rgba(15,17,21,.35)" : "rgba(15,17,21,.12)"; ctx.fillRect(0, 0, W, H);
+
+  // ızgara
+  ctx.strokeStyle = "rgba(255,122,47,.06)"; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = 0; x < W; x += 64 * S) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+  for (let y = 0; y < H; y += 64 * S) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+  ctx.stroke();
+
+  // tarama çizgisi
+  const sy = (now / 12) % H;
+  const g = ctx.createLinearGradient(0, sy - 40 * S, 0, sy);
+  g.addColorStop(0, "rgba(255,122,47,0)"); g.addColorStop(1, "rgba(255,122,47,.10)");
+  ctx.fillStyle = g; ctx.fillRect(0, sy - 40 * S, W, 40 * S);
+}
+
+function drawFrame(W, H) {
+  const m = 18 * S, k = 34 * S;
+  ctx.strokeStyle = COL.lime; ctx.lineWidth = 2 * S;
+  ctx.beginPath();
+  for (const [x, y, dx, dy] of [[m,m,1,1],[W-m,m,-1,1],[m,H-m,1,-1],[W-m,H-m,-1,-1]]) {
+    ctx.moveTo(x, y + dy*k); ctx.lineTo(x, y); ctx.lineTo(x + dx*k, y);
+  }
+  ctx.stroke();
+  // kenar cetvelleri
+  ctx.strokeStyle = "rgba(255,122,47,.35)"; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let y = m + k + 10*S, i = 0; y < H - m - k; y += 12 * S, i++) {
+    const t = (i % 5 === 0 ? 10 : 5) * S;
+    ctx.moveTo(m, y); ctx.lineTo(m + t, y); ctx.moveTo(W - m, y); ctx.lineTo(W - m - t, y);
+  }
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255,122,47,.7)"; ctx.font = `${12*S}px "Share Tech Mono", monospace`;
+  ctx.fillText(`CAM ${W}×${H}  ·  ${mode === "front" ? "ÖN" : "YAN"} MOD`, m + 8*S, H - m - 8*S);
+  if (lastRisk) {   // canlı risk özeti (sağ üst)
+    const items = [["REBA", lastRisk.r24], ["RULA", lastRisk.rula], ["NIOSH Kİ", lastRisk.niosh], ["BAuA", lastRisk.baua]];
+    let x = W - m - 10*S;
+    ctx.textAlign = "right"; ctx.textBaseline = "top";
+    for (const [name, r] of items.reverse()) {
+      ctx.font = `700 ${26*S}px "Share Tech Mono", monospace`; ctx.fillStyle = LVC[r.level];
+      ctx.fillText(String(r.score), x, m + 10*S);
+      ctx.font = `700 ${11*S}px Rajdhani, sans-serif`; ctx.fillStyle = COL.dim;
+      ctx.fillText(name, x, m + 40*S);
+      x -= 92 * S;
+    }
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+  }
+}
+
+function drawSkeleton(p, v) {
+  ctx.save();
+  ctx.strokeStyle = "rgba(255,122,47,.55)"; ctx.lineWidth = 2 * S;
+  ctx.shadowColor = COL.lime; ctx.shadowBlur = 10 * S;
+  ctx.beginPath();
+  for (const [a, b] of BONES) if (v[a] > .5 && v[b] > .5) { ctx.moveTo(...p[a]); ctx.lineTo(...p[b]); }
+  ctx.stroke();
+  ctx.restore();
+  for (const i of [NOSE, L_EAR, R_EAR, L_SH, R_SH, L_EL, R_EL, L_WR, R_WR, L_IX, R_IX, L_HIP, R_HIP]) {
+    if (v[i] < .5) continue;
+    const [x, y] = p[i], r = 5 * S;
+    ctx.strokeStyle = COL.lime; ctx.lineWidth = 1.5 * S;
+    ctx.strokeRect(x - r, y - r, 2*r, 2*r);
+    ctx.fillStyle = COL.lime; ctx.fillRect(x - 1.5*S, y - 1.5*S, 3*S, 3*S);
+  }
+}
+
+function tag(x, y, title, value, color) {
+  ctx.save();
+  const big = `700 ${42*S}px "Share Tech Mono", monospace`, small = `700 ${15*S}px Rajdhani, sans-serif`;
+  ctx.font = big; const wv = ctx.measureText(value).width;
+  ctx.font = small; const wt = ctx.measureText(title).width;
+  const pad = 10 * S, w = Math.max(wv, wt) + pad * 2, h = 68 * S;
+  x = Math.max(24*S, Math.min(cv.width - w - 24*S, x - w / 2));
+  y = Math.max(24*S, Math.min(cv.height - h - 24*S, y - h / 2));
+  ctx.fillStyle = "rgba(0,0,0,.72)"; ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = color; ctx.lineWidth = 1.2 * S; ctx.strokeRect(x, y, w, h);
+  ctx.fillStyle = color; ctx.fillRect(x, y, 6*S, 6*S);
+  ctx.fillStyle = COL.dim; ctx.font = small; ctx.textBaseline = "top"; ctx.fillText(title, x + pad, y + 5*S);
+  ctx.fillStyle = color; ctx.font = big; ctx.shadowColor = color; ctx.shadowBlur = 8 * S;
+  ctx.fillText(value, x + pad, y + 24*S);
+  ctx.restore();
+  return [x, y, w, h];
+}
+
+function drawMeasure(key, val, lvl) {
+  const { d } = val, def = DEFS[key], color = LVC[lvl];
+  const label = `${Math.round(val.s)}${def.u}`;
+  if (!d) return;
+  const { A, B, C } = d;
+  ctx.save();
+  ctx.lineCap = "round";
+  // ölçülen kol
+  ctx.strokeStyle = color; ctx.lineWidth = 3.5 * S; ctx.shadowColor = color; ctx.shadowBlur = 10 * S;
+  ctx.beginPath(); ctx.moveTo(...B); ctx.lineTo(...A); ctx.stroke();
+  ctx.shadowBlur = 0;
+  let lp;
+  if (C) {
+    // referans / ikinci kol
+    if (d.ref) { ctx.setLineDash([7*S, 6*S]); ctx.strokeStyle = COL.dim; ctx.lineWidth = 1.5 * S; }
+    ctx.beginPath(); ctx.moveTo(...B); ctx.lineTo(...C); ctx.stroke();
+    ctx.setLineDash([]);
+    // açı yayı
+    const a1 = Math.atan2(A[1]-B[1], A[0]-B[0]), a2 = Math.atan2(C[1]-B[1], C[0]-B[0]);
+    let df = a2 - a1; while (df > Math.PI) df -= 2*Math.PI; while (df < -Math.PI) df += 2*Math.PI;
+    const r = Math.max(22*S, Math.min(60*S, 0.55 * Math.min(dist(A, B), dist(C, B))));
+    ctx.fillStyle = color + "2e";
+    ctx.beginPath(); ctx.moveTo(...B); ctx.arc(B[0], B[1], r, a1, a1 + df, df < 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = color; ctx.lineWidth = 2 * S;
+    ctx.beginPath(); ctx.arc(B[0], B[1], r, a1, a1 + df, df < 0); ctx.stroke();
+    // yay üzerinde çentikler
+    for (let i = 1; i < 6; i++) {
+      const a = a1 + df * i / 6;
+      ctx.beginPath(); ctx.moveTo(B[0] + Math.cos(a)*(r-4*S), B[1] + Math.sin(a)*(r-4*S));
+      ctx.lineTo(B[0] + Math.cos(a)*r, B[1] + Math.sin(a)*r); ctx.stroke();
+    }
+    const am = a1 + df / 2, off = r + 60 * S;
+    // açının dış tarafına yerleştir (yay küçükse karşı tarafa)
+    lp = [B[0] + Math.cos(am) * off, B[1] + Math.sin(am) * off];
+  } else {
+    lp = add(mid(A, B), [1, 0], 70 * S);
+  }
+  // bağlantı çizgisi + etiket
+  ctx.strokeStyle = color; ctx.lineWidth = 1 * S;
+  ctx.beginPath(); ctx.moveTo(...B); ctx.lineTo(...lp); ctx.stroke();
+  ctx.restore();
+  tag(lp[0], lp[1], def.short, label, color);
+}
+
+// ======================================================================
+// Paneller
+// ======================================================================
+const cards = {};
+function makeCard(key) {
+  const def = DEFS[key], el = document.createElement("div");
+  el.className = "card na";
+  el.innerHTML = `<div class="num mono">--</div><div><div class="lab">${def.lab}</div><div class="tgt">${def.tgt}</div></div>
+    <div class="gauge"><i class="z" style="left:${def.zone[0]/def.max*100}%; width:${(def.zone[1]-def.zone[0])/def.max*100}%"></i><i class="n"></i></div>`;
+  cards[key] = { el, num: el.querySelector(".num"), n: el.querySelector(".n") };
+  return el;
+}
+function buildPanels() {
+  $("postCards").replaceChildren(...POST_KEYS[mode].map(makeCard));
+  $("leftCards").replaceChildren(...["l_omuz","l_dirsek","l_bilek"].map(makeCard));
+  $("rightCards").replaceChildren(...["r_omuz","r_dirsek","r_bilek"].map(makeCard));
+}
+function updateCards(m, lv) {
+  for (const [key, c] of Object.entries(cards)) {
+    if (!c.el.isConnected) continue;
+    const def = DEFS[key];
+    if (m[key] == null) {
+      c.el.classList.add("na"); c.num.innerHTML = "--"; c.el.style.removeProperty("--c");
+      if (key === "bas_dusme" || key === "yakinlik") c.el.querySelector(".tgt").textContent = calib ? def.tgt : "KALİBRE ET'E BASIN";
+      continue;
+    }
+    c.el.classList.remove("na");
+    c.el.style.setProperty("--c", LVCSS[lv[key]]);
+    c.num.innerHTML = `${m[key].toFixed(0)}<small>${def.u}</small>`;
+    c.n.style.left = `calc(${Math.min(100, m[key] / def.max * 100)}% - 1px)`;
+    if (key === "bas_dusme" || key === "yakinlik") c.el.querySelector(".tgt").textContent = def.tgt;
+  }
+}
+
+// ======================================================================
+// Grafikler
+// ======================================================================
+const CHARTS = [
+  { id:"c1", legend:"c1l", series: () => mode === "side" ? ["boyun","govde"] : (calib ? ["bas_dusme","omuz"] : ["bas","omuz"]), max: () => 60 },
+  { id:"c2", legend:"c2l", series: () => ["l_dirsek","r_dirsek"], max: () => 180 },
+  { id:"c3", legend:"c3l", series: () => ["l_omuz","r_omuz"], max: () => 120 },
+];
+let SERIES_COL = [COL.lime, COL.white];
+const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let legendSig = "";
+
+function drawCharts(now) {
+  const sig = CHARTS.map(c => c.series().join()).join("|");
+  if (sig !== legendSig) {
+    legendSig = sig; SERIES_COL = [cssv("--lime"), cssv("--fg")];
+    for (const c of CHARTS) $(c.legend).innerHTML = c.series().map((k, i) => `<span><i style="background:${SERIES_COL[i]}"></i>${DEFS[k].short}</span>`).join("");
+  }
+  for (const c of CHARTS) {
+    const el = $(c.id), dpr = devicePixelRatio || 1;
+    const W = el.clientWidth * dpr, H = el.clientHeight * dpr;
+    if (el.width !== W || el.height !== H) { el.width = W; el.height = H; }
+    const g = el.getContext("2d"), max = c.max(), keys = c.series();
+    const L = 30 * dpr, R = 6 * dpr, T = 6 * dpr, Bm = 16 * dpr, pw = W - L - R, ph = H - T - Bm;
+    const yOf = v => T + ph - Math.min(1, Math.max(0, v / max)) * ph;
+    const xOf = t => L + pw - (now - t) / HIST_MS * pw;
+    g.clearRect(0, 0, W, H);
+    // ideal bölge (ilk serinin)
+    const z = DEFS[keys[0]].zone;
+    g.fillStyle = cssv("--zone"); g.fillRect(L, yOf(z[1]), pw, yOf(z[0]) - yOf(z[1]));
+    g.strokeStyle = cssv("--lime-dim"); g.setLineDash([3*dpr, 4*dpr]);
+    g.beginPath(); for (const zz of z) { g.moveTo(L, yOf(zz)); g.lineTo(L + pw, yOf(zz)); } g.stroke(); g.setLineDash([]);
+    // ızgara
+    g.strokeStyle = cssv("--line"); g.lineWidth = 1; g.fillStyle = cssv("--mut"); g.font = `${10*dpr}px "Share Tech Mono", monospace`;
+    g.beginPath();
+    for (let i = 0; i <= 4; i++) { const y = T + ph * i / 4; g.moveTo(L, y); g.lineTo(L + pw, y); g.fillText(String(Math.round(max * (1 - i/4))), 2*dpr, y + 3*dpr); }
+    for (let s = 0; s <= HIST_MS / 1000; s += 5) { const x = L + pw - s * 1000 / HIST_MS * pw; g.moveTo(x, T); g.lineTo(x, T + ph); g.fillText(`-${s}s`, x - 10*dpr, H - 3*dpr); }
+    g.stroke();
+    // seriler
+    keys.forEach((k, i) => {
+      g.strokeStyle = SERIES_COL[i]; g.lineWidth = (i === 0 ? 2 : 1.3) * dpr;
+      g.shadowColor = SERIES_COL[i]; g.shadowBlur = i === 0 && cssv("--glow") === "1" ? 6 * dpr : 0;
+      g.beginPath(); let pen = false;
+      for (const h of history) {
+        const v = h.m[k];
+        if (v == null) { pen = false; continue; }
+        const x = xOf(h.t), y = yOf(v);
+        pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true;
+      }
+      g.stroke(); g.shadowBlur = 0;
+    });
+  }
+}
+
+// ======================================================================
+// Ana döngü
+// ======================================================================
+const fmt = ms => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+
+function beep() {
+  if (!audioCtx) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.frequency.value = 880; g.gain.value = 0.15; o.connect(g).connect(audioCtx.destination);
+  o.start(); o.stop(audioCtx.currentTime + 0.25);
+}
+
+function loop() {
+  const now = performance.now(), dt = now - prev; prev = now;
+  fps = fps ? fps + 0.05 * (1000 / Math.max(dt, 1) - fps) : 30;
+  if (srcReady()) {
+    const [W, H] = srcSize();
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    S = W / 1280;
+    const ts = Math.max(Math.round(now), lastTs + 1); lastTs = ts;
+    const res = DEMO ? demoLandmarks(now) : landmarker.detectForVideo(video, ts);
+    drawBackdrop(W, H, now);
+    const raw = {};
+    let track = 0;
+    if (res.landmarks?.length) {
+      const lms = lastLms = res.landmarks[0];
+      const p = lms.map(l => [(1 - l.x) * W, l.y * H]);           // ayna koordinatı
+      const v = lms.map(l => l.visibility ?? 1);
+      track = [L_SH, R_SH, L_EL, R_EL, L_WR, R_WR, L_EAR, R_EAR].reduce((s, i) => s + v[i], 0) / 8 * 100;
+      drawSkeleton(p, v);
+      // 3B vücut açıları (risk yöntemleri için)
+      const wl = res.worldLandmarks?.[0];
+      rawBody = wl ? RISK.computeBody(wl.map(l => [l.x, l.y, l.z]), v, neutral) : null;
+      if (now < calibUntil) {
+        if (mode === "front") { const f = frontFeatures(p, v); if (f) calibSamples.push(f); }
+        if (rawBody) calibBody.push(rawBody);
+      } else if (calibSamples.length || calibBody.length) finishCalibration();
+      if (mode === "side") measureSide(p, v, raw);
+      else measureFront(p, v, raw);
+      measureArms(p, v, raw);
+    } else { rawBody = null; lastLms = null; }
+    updateBody(rawBody, now);
+
+    const m = {}, lv = {};
+    for (const k of Object.keys(ema)) if (!(k in raw)) delete ema[k];
+    for (const [k, o] of Object.entries(raw)) {
+      ema[k] = ema[k] == null ? o.v : ema[k] + 0.3 * (o.v - ema[k]);
+      o.s = m[k] = ema[k]; lv[k] = DEFS[k].lv(m[k]);
+    }
+    // dirsek ve bilek etiketlerini en üstte çiz
+    const order = Object.keys(raw).sort((a, b) => (a.includes("dirsek") || a.includes("bilek")) - (b.includes("dirsek") || b.includes("bilek")));
+    for (const k of order) drawMeasure(k, raw[k], lv[k]);
+    drawFrame(W, H);
+
+    const lvs = Object.values(lv), overall = lvs.length ? Math.max(...lvs) : null;
+    if (overall != null) {
+      sessT += dt;
+      if (overall === 2) {
+        badT += dt; badSince ??= now;
+        if (soundOn && now - badSince >= ALERT_SEC * 1000 && now - lastAlert > ALERT_SEC * 1000) { beep(); lastAlert = now; }
+      } else { goodT += dt; badSince = null; }
+    }
+
+    history.push({ t: now, m });
+    while (history.length && now - history[0].t > HIST_MS) history.shift();
+
+    // paneller
+    updateCards(m, lv);
+    $("roFps").textContent = fps.toFixed(0);
+    $("roTrack").textContent = track.toFixed(0);
+    $("roGood").textContent = goodT + badT > 0 ? Math.round(100 * goodT / (goodT + badT)) : "--";
+    $("roCal").textContent = now < calibUntil ? `${((calibUntil - now) / 1000).toFixed(1)}s` : (calib || neutral) ? "KİLİTLİ" : "YOK";
+    const st = $("lv").parentElement;
+    if (overall == null) { $("lv").textContent = "—"; $("lvSub").textContent = "vücut algılanamadı"; st.style.removeProperty("--c"); }
+    else {
+      $("lv").textContent = LVT[overall]; st.style.setProperty("--c", LVCSS[overall]);
+      const worst = Object.entries(lv).filter(([, l]) => l === overall && l > 0).map(([k]) => DEFS[k].short);
+      $("lvSub").textContent = worst.length ? worst.slice(0, 3).join(" · ") : "tüm açılar ideal aralıkta";
+    }
+    $("kvSess").textContent = fmt(sessT);
+    $("kvBad").textContent = fmt(badT);
+    $("kvStreak").textContent = badSince ? `${Math.round((now - badSince) / 1000)} sn` : "0 sn";
+    drawCharts(now);
+    if (now - lastRiskRender > 250) { lastRiskRender = now; renderRisk(); }
+  }
+  requestAnimationFrame(loop);
+}
+
+// ======================================================================
+// Ergonomik risk yöntemleri (risk.js) — vücut verisi, girdiler, kartlar
+// ======================================================================
+let rawBody = null, lastBody = null, lastRisk = null, neutral = null, calibBody = [], lastRiskRender = 0;
+const postBuf = [], vBuf = [];
+let lastPost = 0;
+const avg = a => a.reduce((s, x) => s + x, 0) / a.length;
+
+function finishCalibration() {
+  if (calibSamples.length) {
+    calib = { shWidth: avg(calibSamples.map(f => f.shWidth)), headHeight: avg(calibSamples.map(f => f.headHeight)) };
+  }
+  const nb = calibBody.map(b => b.neckFlexRaw).filter(x => x != null);
+  const tb = calibBody.map(b => b.trunkFlexRaw).filter(x => x != null);
+  if (nb.length || tb.length) neutral = { neck: nb.length ? avg(nb) : 0, trunk: tb.length ? avg(tb) : 0 };
+  calibSamples = []; calibBody = [];
+}
+
+// titremeyi azaltmak için 3B açılara da EMA
+const bema = {};
+const sm = (k, v) => { if (v == null) { delete bema[k]; return undefined; } bema[k] = bema[k] == null ? v : bema[k] + 0.25 * (v - bema[k]); return bema[k]; };
+function smoothBody(b) {
+  if (!b) { for (const k in bema) delete bema[k]; return null; }
+  const o = { ...b, arm: { l: { ...b.arm.l }, r: { ...b.arm.r } }, knee: {} };
+  for (const k of ["trunkFlex", "trunkFlexRaw", "trunkLat", "trunkTwist", "neckFlex", "neckFlexRaw", "neckLat", "nioshH", "nioshV", "nioshA"]) o[k] = sm(k, b[k]);
+  for (const s of ["l", "r"]) {
+    for (const k of ["flex", "abd", "elbowFlex", "wristFlex", "wristDev"]) o.arm[s][k] = sm(`${s}.${k}`, b.arm[s][k]);
+    o.knee[s] = sm(`knee.${s}`, b.knee[s]);
+  }
+  return o;
+}
+
+function updateBody(b, now) {
+  lastBody = smoothBody(b);
+  if (!lastBody) { postBuf.length = 0; return; }
+  if (now - lastPost > 500) {
+    lastPost = now;
+    postBuf.push({ t: now, v: [lastBody.trunkFlex, lastBody.neckFlex, lastBody.arm.l.flex, lastBody.arm.r.flex] });
+    while (postBuf.length && now - postBuf[0].t > 65000) postBuf.shift();
+  }
+  if (lastBody.nioshV != null) vBuf.push({ t: now, v: lastBody.nioshV });
+  while (vBuf.length && now - vBuf[0].t > 10000) vBuf.shift();
+}
+
+function riskCtx() {
+  const now = performance.now(), ctx = { Dauto: null };
+  if (vBuf.length > 5) { const vs = vBuf.map(x => x.v); ctx.Dauto = Math.max(...vs) - Math.min(...vs); }
+  if (inp.staticMode !== "auto") { ctx.static = inp.staticMode === "yes"; ctx.staticSrc = "MANUEL"; ctx.staticInfo = ""; return ctx; }
+  const span = postBuf.length ? (now - postBuf[0].t) / 1000 : 0;
+  const win = postBuf.filter(p => now - p.t <= 60000);
+  let stable = win.length > 10;
+  for (let i = 0; i < 4 && stable; i++) {
+    const vs = win.map(p => p.v[i]).filter(x => x != null);
+    if (vs.length > 3 && Math.max(...vs) - Math.min(...vs) >= 10) stable = false;
+  }
+  ctx.static = span >= 60 && stable; ctx.staticSrc = "KAMERA";
+  ctx.staticInfo = span >= 60 ? (stable ? "son 60 sn sabit" : "son 60 sn'de hareket var") : `${Math.round(span)}/60 sn izlendi`;
+  return ctx;
+}
+
+// ---------------- girdiler ----------------
+const DEFAULT_INP = {
+  legs: "otur", loadKg: 0, shock: false, staticMode: "auto", repetitive: false, rapid: false,
+  shoulderRaised: false, armSupported: false, armRotated: false, wristTwist: false, neckTwist: false, trunkTwist: false, acrossMidline: false,
+  fbTrunk: 0, fbNeck: 10, fbUpperArm: 10, fbElbow: 90, fbWrist: 0, coupling: 0, rulaLegs: true,
+  nWeight: 10, nFreq: 0.2, nDur: "1", nCoupling: "iyi", nUseCamera: true, nDauto: true, nTrunc: false, nH: 25, nV: 75, nD: 25, nA: 0,
+  bGender: "e", bTime: "k0", bAid: "r2_1", bSpeed: "onemsiz_yavas", bPosture: "auto", bPostureFb: 1, bCond: 0,
+  envNoiseTask: "zihinsel", envHours: 8, envLeqManual: 0, envCal: 100,
+  envLightTask: "ofis", envLux: 0, envCamLight: true,
+  envTa: 22, envTr: 22, envRh: 50, envVel: 0.1, envMet: 1.2, envClo: 0.7, envActivity: "otur_hafif", envCo2: 0,
+};
+let inp = { ...DEFAULT_INP };
+try { Object.assign(inp, JSON.parse(localStorage.getItem("ergo-inp") || "{}")); } catch {}
+
+const fld = (key, type, label, opts) => ({ key, type, label, opts });
+const FIELDS = {
+  formOrtak: [
+    fld("legs", "select", "Bacak / duruş", [["otur", "Oturuyor"], ["ayakta2", "Ayakta, ağırlık iki bacakta"], ["ayakta1", "Ayakta, tek bacak / dengesiz"]]),
+    fld("loadKg", "number", "Eldeki yük / kuvvet (kg)"),
+    fld("staticMode", "select", "Statik duruş (>1 dk)", [["auto", "Otomatik (kamera)"], ["yes", "Var"], ["no", "Yok"]]),
+    fld("shock", "check", "Ani / şok kuvvet"),
+    fld("repetitive", "check", "Dakikada 4+ tekrar"),
+    fld("rapid", "check", "Duruşta hızlı / büyük değişim"),
+    fld("shoulderRaised", "check", "Omuz yükseltilmiş"),
+    fld("armSupported", "check", "Kol destekli (−1)"),
+    fld("armRotated", "check", "Üst kol dönmüş"),
+    fld("wristTwist", "check", "Bilek kendi ekseninde dönmüş"),
+    fld("neckTwist", "check", "Boyun dönmüş"),
+    fld("trunkTwist", "check", "Gövde dönmüş"),
+    fld("acrossMidline", "check", "Alt kol orta hattı geçiyor / yana açık"),
+  ],
+  formFallback: [
+    fld("fbTrunk", "number", "Gövde fleksiyonu (°)"), fld("fbNeck", "number", "Boyun fleksiyonu (°)"),
+    fld("fbUpperArm", "number", "Üst kol fleksiyonu (°)"), fld("fbElbow", "number", "Dirsek fleksiyonu (°)"),
+    fld("fbWrist", "number", "Bilek fleks./ekst. (°)"),
+  ],
+  formReba: [fld("coupling", "select", "Kavrama puanı", [[0, "İyi → 0"], [1, "Uygun → 1"], [2, "Kötü → 2"], [3, "Uygun değil → 3"]])],
+  formRula: [fld("rulaLegs", "check", "Bacak/ayak destekli, ağırlık dengeli")],
+  formNiosh: [
+    fld("nWeight", "number", "Kaldırılan yük L (kg)"), fld("nFreq", "number", "Kaldırma sıklığı (/dk)"),
+    fld("nDur", "select", "Çalışma süresi", [["1", "≤ 1 saat"], ["2", "1–2 saat"], ["8", "2–8 saat"]]),
+    fld("nCoupling", "select", "Tutma olanağı", [["iyi", "İyi"], ["orta", "Orta"], ["kotu", "Kötü"]]),
+    fld("nUseCamera", "check", "H, V, A kameradan (ayaklar + eller kadrajda)"),
+    fld("nDauto", "check", "D = son 10 sn el yüksekliği aralığı"),
+    fld("nTrunc", "check", "Çarpanları makaledeki gibi 2 haneye kes"),
+    fld("nH", "number", "H manuel (cm)"), fld("nV", "number", "V manuel (cm)"),
+    fld("nD", "number", "D manuel (cm)"), fld("nA", "number", "A manuel (°)"),
+  ],
+  formBaua: [
+    fld("bGender", "select", "Cinsiyet", [["e", "Erkek (×1)"], ["k", "Kadın (×1,3)"]]),
+    fld("bTime", "select", "Zaman ağırlığı (Tablo 15)", RISK.BAUA_TIME.map(t => [t[0], `${t[1]} → ${t[2]}`])),
+    fld("bAid", "select", "Yardımcı araç + kütle (Şekil 3)", RISK.BAUA_AIDS),
+    fld("bSpeed", "select", "Hız / konum hassasiyeti (Tablo 16)", [["onemsiz_yavas", "Önemsiz · yavaş <0,8 m/s → 1"], ["onemsiz_hizli", "Önemsiz · hızlı 0,8–1,3 m/s → 2"], ["onemli_yavas", "Önemli · yavaş → 2"], ["onemli_hizli", "Önemli · hızlı → 4"]]),
+    fld("bPosture", "select", "Beden konumu (Şekil 4)", [["auto", "Otomatik (kamera)"], ["1", "Dik, dönme yok → 1"], ["2", "Hafif dönmüş / öne eğik → 2"], ["4", "Fazla eğik, diz çökme → 4"], ["6", "Eğilme + dönme → 6"]]),
+    fld("bCond", "select", "Uygulama koşulları (Tablo 17)", [[0, "İyi → 0"], [2, "Sınırlı → 2"], [4, "Zor → 4"], [8, "Çok zor → 8"]]),
+  ],
+  formEnvNoise: [
+    fld("envNoiseTask", "select", "İşin türü (ASR A3.7)", ENV.NOISE_TASKS.map(t => [t[0], t[2] ? `${t[1]} → ≤ ${t[2]} dB(A)` : t[1]])),
+    fld("envHours", "number", "Günlük maruziyet süresi (saat)"),
+    fld("envLeqManual", "number", "Elle Leq dB(A) (mikrofon kapalıyken; 0 = yok)"),
+    fld("envCal", "number", "Mikrofon ofseti (dB) — kalibrasyonla değişir"),
+  ],
+  formEnvLight: [
+    fld("envLightTask", "select", "İş / alan (TS EN 12464-1)", ENV.LIGHT_TASKS.map(t => [t[0], `${t[1]} → ${t[2]} lx`])),
+    fld("envLux", "number", "Masa üstü aydınlık düzeyi (lx, lüksmetre; 0 = yok)"),
+    fld("envCamLight", "check", "Kamerayla parlaklık ve arka ışık göstergesi"),
+  ],
+  formEnvTherm: [
+    fld("envTa", "number", "Hava sıcaklığı (°C)"), fld("envTr", "number", "Ortalama ışınım sıcaklığı (°C; bilinmiyorsa = hava)"),
+    fld("envRh", "number", "Bağıl nem (%)"), fld("envVel", "number", "Hava hızı (m/s)"),
+    fld("envMet", "select", "Metabolik hız", ENV.MET), fld("envClo", "select", "Giysi yalıtımı", ENV.CLO),
+    fld("envActivity", "select", "Faaliyet (ASR A3.5 en düşük sıcaklık)", ENV.ACTIVITIES.map(a => [a[0], `${a[1]} → ≥ ${a[2]} °C`])),
+  ],
+  formEnvAir: [fld("envCo2", "number", "CO₂ (ppm; 0 = ölçülmedi)")],
+};
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function buildForms() {
+  for (const [id, fields] of Object.entries(FIELDS)) {
+    $(id).innerHTML = fields.map(f => {
+      const v = inp[f.key];
+      if (f.type === "check") return `<label class="ck"><input type="checkbox" data-k="${f.key}" ${v ? "checked" : ""}>${esc(f.label)}</label>`;
+      if (f.type === "number") return `<label>${esc(f.label)}<input type="number" step="any" data-k="${f.key}" value="${v}"></label>`;
+      const opt = o => `<option value="${esc(o[0])}" ${String(o[0]) === String(v) ? "selected" : ""}>${esc(o[1])}</option>`;
+      const opts = f.opts.map(o => o.group ? `<optgroup label="${esc(o.group)}">${o.items.map(opt).join("")}</optgroup>` : opt(o)).join("");
+      return `<label>${esc(f.label)}<select data-k="${f.key}">${opts}</select></label>`;
+    }).join("");
+  }
+}
+function onInput(e) {
+  const k = e.target.dataset?.k; if (!k) return;
+  let val = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+  if (typeof DEFAULT_INP[k] === "number") val = Number(val) || 0;
+  inp[k] = val;
+  localStorage.setItem("ergo-inp", JSON.stringify(inp));
+  if (k.startsWith("env")) renderEnv(); else renderRisk();
+}
+document.addEventListener("change", onInput);
+document.addEventListener("input", e => { if (e.target.type === "number") onInput(e); });
+
+// ---------------- kartlar ----------------
+const LVCSS = ["var(--ok)", "var(--warn)", "var(--bad)"];
+const tagH = s => s ? `<span class="src-tag ${s}">${s}</span>` : "";
+const headH = (r, title, sub) => `<div class="mh" style="--c:${LVCSS[r.level]}"><div class="mscore mono">${r.score}</div>
+  <div><div class="mlabel">${esc(r.label)}</div><div class="msrc">${esc(title)}${r.action ? " · " + esc(r.action) : ""}</div><div class="msrc">${esc(sub)}</div></div></div>`;
+const cellM = r => `${esc(r.m ?? "")}${r.mod ? `<span class="mod">${esc(r.mod)}</span>` : ""}`;
+function tableH(rows) {
+  return `<table class="bd"><tr><th>PARAMETRE</th><th>ÖLÇÜM</th><th style="text-align:right">PUAN</th><th>VERİ</th><th>TABLO</th></tr>` +
+    rows.map(r => `<tr class="${r.sum ? "sum" : ""}"><td>${esc(r.k)}</td><td>${cellM(r)}</td><td class="s">${r.s}</td><td>${tagH(r.src)}</td><td class="ref">${esc(r.ref ?? "")}</td></tr>`).join("") + `</table>`;
+}
+function rebaTableH(b, a) { // b = Kurteş & Aydın 2024, a = Aydın 2021 (aynı satır yapısı)
+  return `<table class="bd"><tr><th>PARAMETRE</th><th>ÖLÇÜM</th><th style="text-align:right">PUAN [B] 2024</th><th style="text-align:right">PUAN [A] 2021</th><th>VERİ</th><th>TABLO [B] · [A]</th></tr>` +
+    b.rows.map((r, i) => { const q = a.rows[i] ?? {}; const d = String(r.s) !== String(q.s);
+      return `<tr class="${r.sum ? "sum" : ""}"><td>${esc(r.k)}</td><td>${cellM(r)}</td><td class="s ${d ? "diff" : ""}">${r.s}</td><td class="s ${d ? "diff" : ""}">${q.s ?? ""}</td><td>${tagH(r.src)}</td><td class="ref">${esc(r.ref ? `${r.ref} · ${q.ref}` : "")}</td></tr>`; }).join("") + `</table>`;
+}
+
+function renderRisk() {
+  const ctx = riskCtx(), b = lastBody;
+  const R = lastRisk = {
+    r24: RISK.reba(b, inp, ctx, "B2024"), r21: RISK.reba(b, inp, ctx, "A2021"),
+    rula: RISK.rula(b, inp, ctx), niosh: RISK.niosh(b, inp, ctx), baua: RISK.baua(b, inp),
+  };
+  const sides = r => `sol ${r.sides.l} · sağ ${r.sides.r} (kötü taraf alınır)`;
+  $("rebaHead").innerHTML =
+    headH(R.r24, "Kurteş & Aydın (2024) tabloları · Tablo 1–4", `${sides(R.r24)} · risk: Tablo 4`) +
+    headH(R.r21, "Aydın (2021) tabloları · Ek-1–Ek-4", `${sides(R.r21)} · risk: Tablo 7`);
+  $("rebaWarn").innerHTML = R.r24.score !== R.r21.score
+    ? `<div class="warnbox">Bu duruşta iki makalenin REBA tabloları farklı sonuç veriyor (${R.r24.score} ↔ ${R.r21.score}). Farklı hücreler turuncu gösterildi; ayrıntı KAYNAKLAR kartında.</div>` : "";
+  $("rebaTable").innerHTML = rebaTableH(R.r24, R.r21);
+  $("rulaHead").innerHTML = headH(R.rula, "Kurteş & Aydın (2024) · Tablo 5–7", `${sides(R.rula)} · değerlendirme: Tablo 8`);
+  $("rulaTable").innerHTML = tableH(R.rula.rows);
+  $("nioshHead").innerHTML = headH(R.niosh, "Aydın (2021) Tablo 1–6 = Kurteş & Aydın (2024) Tablo 9–14",
+    R.niosh.cam ? "H, V, A kameradan ölçülüyor" : (inp.nUseCamera ? "ayaklar/eller görünmüyor → H, V, A manuel" : "H, V, A manuel"));
+  $("nioshTable").innerHTML = tableH(R.niosh.rows);
+  $("bauaHead").innerHTML = headH(R.baua, "Kurteş & Aydın (2024) · Tablo 15–18, Şekil 3–4", "(araç + hız + beden + koşul) × zaman × cinsiyet");
+  $("bauaTable").innerHTML = tableH(R.baua.rows);
+
+  const seen = [];
+  if (b) {
+    if (b.trunkFlex != null) seen.push("gövde"); if (b.neckFlex != null) seen.push("boyun");
+    if (b.arm.l.flex != null) seen.push("sol kol"); if (b.arm.r.flex != null) seen.push("sağ kol");
+    if (b.arm.l.wristFlex != null || b.arm.r.wristFlex != null) seen.push("bilek");
+    if (b.knee.l != null || b.knee.r != null) seen.push("diz"); if (b.nioshV != null) seen.push("ayak/zemin (NIOSH)");
+  }
+  $("camNote").innerHTML = b ? `<b>Kameranın şu an ölçtükleri:</b> ${seen.join(", ") || "—"} · statik duruş: ${ctx.staticInfo || "manuel"}${neutral ? " · nötr kalibrasyon uygulanıyor" : " · KALİBRE ET ile nötr boyun/gövde açısı kaydedilebilir"}`
+    : "<b>Kamera verisi yok</b> — tüm açılar aşağıdaki manuel değerlerden hesaplanıyor. Kamerayı başlatın.";
+
+  const kv = (id, r, txt) => { const el = $(id); el.textContent = txt; el.style.color = LVCSS[r.level]; };
+  kv("kvReba", R.r24, `${R.r24.score} / ${R.r21.score}`);
+  kv("kvRula", R.rula, R.rula.score);
+  kv("kvNiosh", R.niosh, R.niosh.score);
+  kv("kvBaua", R.baua, R.baua.score);
+  renderMethodUI(R);
+}
+
+// ---------------- sade özet arayüzü (sekme + ölçek + vücut haritası) ----------------
+const BAND_COL = ["var(--ok)", "var(--warn)", "var(--bad)", "#7f1d1d"];
+const MINFO = {
+  reba: {
+    name: "REBA", full: "Rapid Entire Body Assessment · Hızlı Tüm Vücut Değerlendirmesi",
+    q: "Tüm vücut duruşum ne kadar zorlayıcı?",
+    desc: "Gövde, boyun, bacaklar, kollar ve bileklerin açısına; taşınan yüke, tutma kalitesine ve hareketin şekline bakarak tüm vücut için 1 ile 15 arasında bir puan verir. Puan yükseldikçe kas-iskelet rahatsızlığı riski artar.",
+    when: "Ayakta ya da sık değişen duruşlarla yapılan işler: depo, üretim hattı, hasta bakımı, montaj.",
+    looks: "Gövde, boyun, bacak, üst kol, alt kol, bilek + yük, kavrama, aktivite",
+    cam: "Gövde, boyun, üst kol, dirsek, bilek açıları; diz bükülmesi; aynı duruşta kalma süresi",
+    manual: "Taşınan yük, kavrama kalitesi, bacak duruşu, tekrarlı hareket",
+    formula: "A = Tablo A (gövde, boyun, bacak) + yük<br>B = Tablo B (üst kol, alt kol, bilek) + kavrama<br>REBA = Tablo C (A, B) + aktivite &nbsp;→ 1–15",
+    cite: ["<b>Orijinal yöntem:</b> Hignett, S. &amp; McAtamney, L. (2000). Rapid Entire Body Assessment (REBA). <i>Applied Ergonomics</i>, 31(2), 201–205.",
+           "<b>Bu uygulamadaki tablolar:</b> Kurteş &amp; Aydın (2024) Şekil 1–2, Tablo 1–4 ve Aydın (2021) Ek-1–Ek-4, Tablo 7. İki tablo seti ayrı hesaplanır; özet Kurteş &amp; Aydın (2024) setini gösterir."],
+    scale: { min: 1, max: 15, disc: true, bands: [[1, 1, "İhmal", 0], [2, 3, "Düşük", 0], [4, 7, "Orta", 1], [8, 10, "Yüksek", 2], [11, 15, "Çok yüksek", 3]], ticks: [1, 4, 8, 11, 15] },
+    todo: ["Duruşunuz genel olarak uygun. Saatte birkaç dakikalık hareket molası vermeniz yeterli.",
+           "Bazı vücut bölgeleriniz zorlanıyor. Aşağıda en yüksek puanlı etkenden başlayarak çalışma düzeninizi iyileştirin: çalışma yüksekliği, uzanma mesafesi, yük.",
+           "Bu duruş kısa sürede kas-iskelet sorunlarına yol açabilir. Çalışma alanını yeniden düzenleyin; vücut haritasında kırmızı görünen bölgeye öncelik verin."],
+  },
+  rula: {
+    name: "RULA", full: "Rapid Upper Limb Assessment · Hızlı Üst Ekstremite Değerlendirmesi",
+    q: "Kol, bilek ve boyun duruşum doğru mu?",
+    desc: "Özellikle oturarak ve kollarla yapılan işlerde üst kol, dirsek, bilek, boyun ve gövde duruşunu; kas kullanımı ve kuvvetle birlikte 1 ile 7 arasında puanlar. Masa başı ve bilgisayar işleri için en uygun yöntemdir.",
+    when: "Masa başı, bilgisayar, kasiyerlik, montaj masası gibi üst vücudun yoğun çalıştığı işler.",
+    looks: "Üst kol, alt kol, bilek, bilek dönmesi, boyun, gövde, bacak + kas kullanımı, kuvvet",
+    cam: "Üst kol, dirsek, bilek, boyun ve gövde açıları; aynı duruşta kalma süresi",
+    manual: "Yük/kuvvet, bilek dönmesi, bacak desteği, kolun orta hattı geçmesi",
+    formula: "A = Tablo A (üst kol, alt kol, bilek, bükülme) + kas + kuvvet<br>B = Tablo B (boyun, gövde, bacak) + kas + kuvvet<br>RULA = Tablo C (A, B) &nbsp;→ 1–7",
+    cite: ["<b>Orijinal yöntem:</b> McAtamney, L. &amp; Corlett, E. N. (1993). RULA: a survey method for the investigation of work-related upper limb disorders. <i>Applied Ergonomics</i>, 24(2), 91–99.",
+           "<b>Bu uygulamadaki tablolar:</b> Kurteş &amp; Aydın (2024) Bölüm 3.2, Tablo 5–8."],
+    scale: { min: 1, max: 7, disc: true, bands: [[1, 2, "Kabul edilebilir", 0], [3, 4, "İncelenmeli", 1], [5, 6, "Yakında değişmeli", 2], [7, 7, "Hemen", 3]], ticks: [1, 2, 3, 4, 5, 6, 7] },
+    todo: ["Kol, bilek ve boyun duruşunuz kabul edilebilir.",
+           "Masa, sandalye ya da ekran ayarlarında değişiklik gerekebilir: kollar gövdeye yakın, dirsekler yaklaşık 90°, bilekler düz olmalı.",
+           "Üst vücut duruşunuz kısa sürede değiştirilmeli: ekranı göz hizasına, klavyeyi dirsek hizasına getirin, omuzları kaldırmayın, bileği bükmeyin."],
+  },
+  niosh: {
+    name: "NIOSH", full: "Revize NIOSH Kaldırma Denklemi",
+    q: "Kaldırdığım yük bu koşullarda güvenli mi?",
+    desc: "Yük kaldırırken elin uzaklığı, yüksekliği, taşıma mesafesi, gövdenin dönmesi, kaldırma sıklığı ve tutma kalitesine göre o koşullarda güvenle kaldırılabilecek en fazla ağırlığı (RWL) hesaplar. Kaldırdığınız yük bu değere bölünür: 1'in altı güvenlidir.",
+    when: "Koli, çuval, kasa gibi yüklerin iki elle kaldırılıp indirildiği işler.",
+    looks: "Yatay uzaklık (H), dikey yükseklik (V), mesafe (D), asimetri (A), sıklık (F), tutma (C)",
+    cam: "Elin ayak bileklerine yatay uzaklığı, yerden yüksekliği, dikey mesafe ve gövde dönmesi — eller ve ayaklar görünürse",
+    manual: "Yükün ağırlığı, kaldırma sıklığı, günlük süre, tutma kalitesi",
+    formula: "RWL = 23 kg × HM × VM × DM × AM × FM × CM<br>Kİ  = kaldırılan yük ÷ RWL",
+    cite: ["<b>Orijinal yöntem:</b> Waters, T. R., Putz-Anderson, V., Garg, A. &amp; Fine, L. J. (1993). Revised NIOSH equation for the design and evaluation of manual lifting tasks. <i>Ergonomics</i>, 36(7), 749–776.",
+           "<b>Bu uygulamadaki tablolar:</b> Aydın (2021) Tablo 1–6 = Kurteş &amp; Aydın (2024) Tablo 9–14 (iki makalede aynı)."],
+    scale: { min: 0, max: 4, disc: false, bands: [[0, 1, "Güvenli", 0], [1, 3, "Riskli", 1], [3, 4, "Çok riskli", 2]], ticks: [0, 1, 2, 3, 4] },
+    todo: ["Bu koşullarda yük, sağlıklı çalışanların çoğu için güvenli kabul edilir.",
+           "Yük bu koşullar için ağır: yükü gövdeye yaklaştırın, bel hizasından kaldırın, gövdeyi döndürmeyin ya da yükü bölün.",
+           "Bu kaldırma çoğu çalışan için bel yaralanması riski taşır: mekanik kaldırma yardımı kullanın veya işi yeniden tasarlayın."],
+  },
+  baua: {
+    name: "BAuA", full: "Kilit Özellik Yöntemi · İtme ve Çekme (LMM-SZ)",
+    q: "İttiğim / çektiğim araç beni ne kadar zorluyor?",
+    desc: "El arabası, transpalet, tekerlekli sehpa gibi araçları iterken veya çekerken oluşan yükü; aracın türü ve kütlesi, hız, beden duruşu, zemin koşulları ve günlük süreyle puanlar. Alman Federal İş Güvenliği ve İşçi Sağlığı Enstitüsü (BAuA) tarafından geliştirilmiştir.",
+    when: "Depo, hastane, lojistik, market gibi araç itme-çekmenin sık olduğu işler.",
+    looks: "Araç ve kütle, hız, beden konumu, uygulama koşulları, süre, cinsiyet",
+    cam: "Beden konumu (öne eğilme ve gövde dönmesi)",
+    manual: "Araç türü ve kütle, hız, zemin koşulları, günlük süre, cinsiyet",
+    formula: "Puan = (araç/kütle + hız + beden konumu + koşullar)<br>       × zaman ağırlığı × cinsiyet faktörü",
+    cite: ["<b>Orijinal yöntem:</b> BAuA &amp; LASI (2002). Leitmerkmalmethode zur Beurteilung von Ziehen und Schieben. Bundesanstalt für Arbeitsschutz und Arbeitsmedizin, Dortmund.",
+           "<b>Bu uygulamadaki tablolar:</b> Kurteş &amp; Aydın (2024) Tablo 15–18, Şekil 3–4."],
+    scale: { min: 0, max: 70, disc: false, bands: [[0, 10, "Düşük", 0], [10, 25, "Orta", 1], [25, 50, "Fazla", 2], [50, 70, "Çok fazla", 3]], ticks: [0, 10, 25, 50, 70] },
+    todo: ["İtme-çekme yükü düşük; sağlık sorunu beklenmez.",
+           "Orta düzey zorlanma: tekerlek bakımı, zemin düzgünlüğü ve taşınan kütlenin azaltılması fayda sağlar.",
+           "Fazla zorlanma: araç, zemin, hız ve günlük süre yeniden tasarlanmalı; motorlu yardım düşünülmeli."],
+  },
+};
+const MKEYS = ["reba", "rula", "niosh", "baua"];
+let curM = "reba";
+const PLAIN = (s, part) => String(s ?? "").replace(/fleks\.\/ekst\./g, "bükülme")
+  .replace(/fleksiyon/g, part === "trunk" || part === "neck" ? "öne eğilme" : part === "ua" ? "öne kaldırma" : "bükülme")
+  .replace(/ekstansiyon/g, "geriye açılma").replace(/abdüksiyon/g, "yana açılma");
+const resOf = (R, k) => k === "reba" ? R.r24 : R[k];
+const lvPlain = ["DÜŞÜK RİSK", "ORTA RİSK", "YÜKSEK RİSK"];
+
+// etkenler: [ad, en küçük, en büyük, vücut bölgesi]
+const FDEF = {
+  reba: [[/^Gövde$/, "Gövde (bel) eğimi", 1, 5, "trunk"], [/^Boyun$/, "Boyun eğimi", 1, 3, "neck"], [/^Bacaklar$/, "Bacak duruşu", 1, 4, "leg"],
+         [/üst kol$/, "Üst kol (omuz)", 1, 6, "ua"], [/alt kol$/, "Dirsek / alt kol", 1, 2, "la"], [/bilek$/, "Bilek", 1, 3, "wr"],
+         [/^Yük\/kuvvet$/, "Taşınan yük", 0, 3], [/^Kavrama$/, "Tutma kalitesi", 0, 3], [/^Aktivite$/, "Hareket şekli (statik / tekrar)", 0, 3]],
+  rula: [[/üst kol$/, "Üst kol (omuz)", 1, 6, "ua"], [/alt kol$/, "Dirsek / alt kol", 1, 3, "la"], [/bilek$/, "Bilek", 1, 4, "wr"],
+         [/^Bilek bükülmesi$/, "Bilek dönmesi", 1, 2, "wr"], [/^Boyun$/, "Boyun eğimi", 1, 6, "neck"], [/^Gövde$/, "Gövde (bel) eğimi", 1, 6, "trunk"],
+         [/^Bacak$/, "Bacak desteği", 1, 2, "leg"], [/^Kas \+ kuvvet$/, "Kas kullanımı ve kuvvet", 0, 4]],
+  niosh: [[/^HM/, "Yükün gövdeye uzaklığı (H)"], [/^VM/, "Ellerin yerden yüksekliği (V)"], [/^DM/, "Dikey taşıma mesafesi (D)"],
+          [/^AM/, "Gövde dönmesi (A)"], [/^FM/, "Kaldırma sıklığı (F)"], [/^CM/, "Tutma kalitesi (C)"]],
+  baua: [[/^Yardımcı araç/, "Araç ve taşınan kütle", 0.5, 5], [/^Hız/, "Hız ve konumlandırma", 1, 4], [/^Beden konumu$/, "Beden duruşu", 1, 6], [/^Uygulama koşulları$/, "Zemin ve uygulama koşulları", 0, 8]],
+};
+const ratioLv = r => r <= .2 ? 0 : r <= .55 ? 1 : 2;
+
+function factorsOf(k, r) {
+  const out = [], seen = new Set();
+  for (const row of r.rows) {
+    if (row.sum) continue;
+    const d = FDEF[k].find(f => f[0].test(row.k)); if (!d || seen.has(d[1])) continue;
+    seen.add(d[1]);
+    if (k === "niosh") {
+      const v = parseFloat(row.s);
+      out.push({ n: d[1], m: row.m, s: `×${String(row.s).replace(".", ",")}`, ratio: Math.min(1, (1 - v) / 0.5), lv: v >= .9 ? 0 : v >= .7 ? 1 : 2, src: row.src });
+    } else {
+      const v = Number(row.s), ratio = Math.max(0, Math.min(1, (v - d[2]) / (d[3] - d[2])));
+      const side = /^Sol /.test(row.k) ? "l" : /^Sağ /.test(row.k) ? "r" : null;
+      out.push({ n: d[1] + (side ? (side === "l" ? " · sol" : " · sağ") : ""), m: PLAIN(row.m, d[4]) + (row.mod ? ` (${PLAIN(row.mod, d[4])})` : ""), s: `${v}`, ratio, lv: ratioLv(ratio), part: d[4], side, src: row.src });
+    }
+  }
+  return out;
+}
+
+function scaleH(S, val) {
+  const span = S.disc ? S.max - S.min + 1 : S.max - S.min;
+  const pos = v => S.disc ? (v - S.min + .5) / span * 100 : (Math.min(Math.max(v, S.min), S.max) - S.min) / span * 100;
+  const w = b => S.disc ? (b[1] - b[0] + 1) / span * 100 : (b[1] - b[0]) / span * 100;
+  return `<div class="bands">${S.bands.map(b => `<i style="width:${w(b)}%;background:${BAND_COL[b[3]]}"></i>`).join("")}</div>
+    <div class="mk" style="left:${isFinite(val) ? pos(val) : 100}%"></div>
+    <div class="bl">${S.bands.map(b => `<span style="width:${w(b)}%">${b[2]}</span>`).join("")}</div>
+    <div class="ticks2">${S.ticks.map(t => `<span style="left:${pos(t)}%">${String(t).replace(".", ",")}${!S.disc && t === S.max ? "+" : ""}</span>`).join("")}</div>`;
+}
+
+function renderMethodUI(R) {
+  // sekmeler
+  const tabs = $("mtabs");
+  if (tabs.children.length !== MKEYS.length) tabs.innerHTML = MKEYS.map(k => `<button class="mtab" data-mk="${k}" role="tab" type="button">
+      <div class="tn">${MINFO[k].name}</div><div class="tq">${MINFO[k].q}</div>
+      <div class="tr"><span class="ts"></span><span class="tl"></span></div><div class="tbar"><i></i></div></button>`).join("");
+  for (const el of tabs.children) {
+    const k = el.dataset.mk, r = resOf(R, k), S = MINFO[k].scale, v = parseFloat(r.score);
+    const pct = isFinite(v) ? Math.max(4, Math.min(100, (v - S.min) / (S.max - S.min) * 100)) : 100;
+    el.classList.toggle("on", k === curM); el.setAttribute("aria-selected", k === curM);
+    el.style.setProperty("--c", LVCSS[r.level]);
+    el.querySelector(".ts").textContent = r.score; el.querySelector(".tl").textContent = lvPlain[r.level];
+    el.querySelector(".tbar i").style.width = pct + "%";
+  }
+
+  const k = curM, r = resOf(R, k), I = MINFO[k], v = parseFloat(r.score);
+  const pane = $("mpane"); pane.style.setProperty("--c", LVCSS[r.level]);
+  $("mScore").innerHTML = `${esc(r.score)}<small> / ${k === "niosh" ? "Kİ" : I.scale.max + (I.scale.disc ? "" : "+")}</small>`;
+  $("mVerdict").textContent = lvPlain[r.level];
+  $("mScaleTxt").innerHTML = k === "reba"
+    ? `${esc(r.label)} · ${esc(r.action)} <span style="opacity:.8">· Aydın (2021) tablolarıyla: <b>${R.r21.score}</b></span>`
+    : k === "niosh" ? `${esc(r.label)} · önerilen en fazla ağırlık (RWL) <b>${esc(r.action.replace("RWL ", ""))}</b>, kaldırılan <b>${inp.nWeight} kg</b>`
+    : esc(r.label);
+  $("mSrcTag").textContent = { reba: "TABLO 4 · TABLO 7", rula: "TABLO 8", niosh: "A: s.420 · B: BÖLÜM 3.3", baua: "TABLO 18" }[k];
+  $("mScale").innerHTML = scaleH(I.scale, v);
+  $("mTodo").innerHTML = `<b>NE YAPMALI?</b>${esc(I.todo[r.level])}`;
+
+  const F = factorsOf(k, r);
+  $("mFactTitle").textContent = k === "niosh" ? "Güvenli ağırlığı düşüren koşullar (1,00 = ideal)" : "Puanı oluşturan etkenler — en zorlayandan başlayarak";
+  const sorted = k === "niosh" ? F : [...F].sort((a, b) => b.ratio - a.ratio);
+  $("mFactors").innerHTML = sorted.map(f => `<div class="fi" style="--c:${LVCSS[f.lv]}">
+      <div class="fn">${esc(f.n)}${f.src === "KAMERA" ? `<span class="tagk KAMERA">KAMERA</span>` : f.src === "MANUEL" ? `<span class="tagk">ELLE</span>` : ""}</div>
+      <div class="fm">${esc(f.m)}</div><div class="fs">${esc(f.s)}</div>
+      <div class="fb"><i style="width:${Math.max(3, f.ratio * 100)}%"></i></div></div>`).join("");
+
+  // vücut haritası (REBA, RULA)
+  const bm = $("bodyMap"), hasBody = k === "reba" || k === "rula";
+  bm.classList.toggle("off", !hasBody); bm.parentElement.classList.toggle("nobody", !hasBody);
+  if (hasBody) {
+    const worst = {};
+    const armSide = F.find(f => f.side)?.side;   // tabloda kötü taraf
+    for (const f of F) {
+      if (!f.part) continue;
+      // haritada kişi bize bakıyor: kişinin solu ekranın sağında
+      const sd = f.side ?? armSide;
+      const sides = f.part === "trunk" || f.part === "neck" ? [""] : f.part === "leg" ? ["-l", "-r"] : [sd === "l" ? "-r" : "-l"];
+      for (const s of sides) { const id = `bp-${f.part}${s}`; worst[id] = Math.max(worst[id] ?? 0, f.lv); }
+    }
+    bm.querySelectorAll("[id]").forEach(e => e.style.fill = worst[e.id] != null ? LVCSS[worst[e.id]] : "");
+  }
+
+  $("mName").innerHTML = `${I.name}<small>${I.full}</small>`;
+  $("mDesc").textContent = I.desc;
+  $("mWhen").textContent = I.when; $("mLooks").textContent = I.looks;
+  $("mCam").textContent = I.cam; $("mManual").textContent = I.manual;
+  $("mFormula").innerHTML = I.formula;
+  $("mCite").innerHTML = I.cite.map(c => `<p>${c}</p>`).join("");
+  document.querySelectorAll(".mblk").forEach(b => b.classList.toggle("on", b.dataset.m === k));
+}
+$("mtabs").addEventListener("click", e => {
+  const b = e.target.closest("[data-mk]"); if (!b) return;
+  curM = b.dataset.mk; if (lastRisk) renderMethodUI(lastRisk);
+});
+
+// ======================================================================
+// Çevresel ergonomi (env.js) — mikrofon gürültüsü, kamera ışık göstergesi
+// ======================================================================
+let lastLms = null, lastEnv = null;
+
+// ---- mikrofon: A ağırlıklı seviye, Leq, 1 sn Lmax ----
+const mic = { on: false, ctx: null, an: null, stream: null, buf: null, aw: null, raw: null,
+              sumE: 0, sumT: 0, win: [], lmax: null, l1: null, inst: null, err: "" };
+function micLevelRaw() { // A ağırlıklı, kalibre edilmemiş seviye (dBFS tabanlı)
+  mic.an.getFloatFrequencyData(mic.buf);
+  let e = 0;
+  for (let i = 1; i < mic.buf.length; i++) { const d = mic.buf[i]; if (d > -200) e += 10 ** ((d + mic.aw[i]) / 10); }
+  return e > 0 ? 10 * Math.log10(e) : -120;
+}
+function micTick() {
+  if (!mic.on) return;
+  const raw = micLevelRaw(), L = raw + inp.envCal, now = performance.now();
+  mic.raw = raw; mic.inst = L;
+  const E = 10 ** (L / 10), dt = 0.1;
+  mic.sumE += E * dt; mic.sumT += dt;
+  mic.win.push({ t: now, E, raw });
+  while (mic.win.length && now - mic.win[0].t > 1000) mic.win.shift();
+  mic.l1 = 10 * Math.log10(mic.win.reduce((s, w) => s + w.E, 0) / mic.win.length);
+  if (mic.win.length >= 8) mic.lmax = Math.max(mic.lmax ?? -Infinity, mic.l1);
+}
+function micReset() { mic.sumE = mic.sumT = 0; mic.lmax = null; mic.win.length = 0; }
+async function micToggle() {
+  const b = $("mic");
+  if (mic.on) {
+    mic.on = false; clearInterval(mic.timer); mic.stream.getTracks().forEach(t => t.stop()); mic.ctx.close();
+    b.textContent = "MİKROFON"; b.classList.remove("on"); renderEnv(); return;
+  }
+  try {
+    mic.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  } catch (e) {
+    mic.err = e.name === "NotAllowedError" ? "Mikrofon izni reddedildi (adres çubuğundaki simge → Mikrofon → İzin ver)" : `${e.name}: ${e.message}`;
+    renderEnv(); return;
+  }
+  mic.err = "";
+  mic.ctx = new AudioContext();
+  mic.an = mic.ctx.createAnalyser(); mic.an.fftSize = 4096; mic.an.smoothingTimeConstant = 0;
+  mic.ctx.createMediaStreamSource(mic.stream).connect(mic.an);
+  mic.buf = new Float32Array(mic.an.frequencyBinCount);
+  mic.aw = Float32Array.from(mic.buf, (_, i) => ENV.aWeightDb(i * mic.ctx.sampleRate / mic.an.fftSize));
+  micReset(); mic.on = true; mic.timer = setInterval(micTick, 100);
+  b.textContent = "MİKROFON: AÇIK"; b.classList.add("on");
+}
+$("mic").onclick = micToggle;
+$("noiseReset").onclick = () => { micReset(); renderEnv(); };
+$("noiseCalBtn").onclick = () => {
+  const ref = Number($("noiseRef").value);
+  if (!mic.on || !mic.win.length || !(ref > 0)) { mic.err = "Kalibrasyon için mikrofon açık olmalı ve referans değer girilmeli"; renderEnv(); return; }
+  const rawAvg = 10 * Math.log10(mic.win.reduce((s, w) => s + 10 ** (w.raw / 10), 0) / mic.win.length);
+  inp.envCal = Math.round((ref - rawAvg) * 10) / 10;
+  localStorage.setItem("ergo-inp", JSON.stringify(inp));
+  mic.err = ""; micReset(); buildForms(); renderEnv();
+};
+
+// ---- kamera: sahne parlaklığı ve arka plan / yüz oranı ----
+const lc = document.createElement("canvas"); lc.width = 64; lc.height = 36;
+const lcx = lc.getContext("2d", { willReadFrequently: true });
+let camLight = null;
+function sampleLight() {
+  if (DEMO || !inp.envCamLight || !(video.videoWidth > 0) || video.readyState < 2) { camLight = null; return; }
+  lcx.drawImage(video, 0, 0, 64, 36);
+  const d = lcx.getImageData(0, 0, 64, 36).data;
+  let box = null;
+  if (lastLms) { // yüz kutusu: 0–10 numaralı yüz noktaları
+    const f = lastLms.slice(0, 11);
+    const xs = f.map(l => l.x), ys = f.map(l => l.y);
+    const w = Math.max(...xs) - Math.min(...xs), h = Math.max(w * 1.2, Math.max(...ys) - Math.min(...ys));
+    box = { x0: Math.min(...xs) - 0.15 * w, x1: Math.max(...xs) + 0.15 * w, y0: Math.min(...ys) - 0.6 * h, y1: Math.max(...ys) + 0.5 * h };
+    // kişi kutusu (omuzlar dahil) arka plandan çıkarılır
+    const b = lastLms.slice(0, 13), bx = b.map(l => l.x), by = b.map(l => l.y);
+    box.p = { x0: Math.min(...bx) - 0.1, x1: Math.max(...bx) + 0.1, y0: Math.min(...by) - 0.2, y1: 1.01 };
+  }
+  let sum = 0, fs = 0, fn = 0, bs = 0, bn = 0;
+  for (let y = 0; y < 36; y++) for (let x = 0; x < 64; x++) {
+    const i = (y * 64 + x) * 4, Y = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+    sum += Y;
+    if (box) {
+      const u = (x + 0.5) / 64, v = (y + 0.5) / 36;
+      if (u >= box.x0 && u <= box.x1 && v >= box.y0 && v <= box.y1) { fs += Y; fn++; }
+      else if (!(u >= box.p.x0 && u <= box.p.x1 && v >= box.p.y0 && v <= box.p.y1)) { bs += Y; bn++; }
+    }
+  }
+  const mean = sum / (64 * 36);
+  const ratio = fn > 4 && bn > 40 ? (bs / bn) / Math.max(fs / fn, 1) : null;
+  const sm = (a, b) => a == null || b == null ? b : a + 0.3 * (b - a);
+  camLight = { mean: sm(camLight?.mean, mean), ratio: ratio == null ? null : sm(camLight?.ratio, ratio) };
+}
+
+// ---- kartlar ----
+const LVTXT = ["UYGUN", "DİKKAT", "RİSKLİ"];
+const envHeadH = (r, title) => `<div class="mh" style="--c:${r.na ? "var(--mut)" : LVCSS[r.level]}"><div class="mscore mono">${esc(r.score)}<span style="font-size:13px;margin-left:4px">${r.score === "--" ? "" : esc(r.unit ?? "")}</span></div>
+  <div><div class="mlabel">${esc(r.label)}</div><div class="msrc">${esc(title)}${r.action ? " · " + esc(r.action) : ""}</div></div></div>`;
+function envTableH(rows) {
+  return `<table class="bd"><tr><th>KRİTER</th><th>ÖLÇÜM</th><th>SINIR</th><th>DURUM</th><th>VERİ</th><th>KAYNAK</th></tr>` +
+    rows.map(r => `<tr><td>${esc(r.k)}</td><td class="mono">${esc(r.m)}</td><td class="ref" style="white-space:normal">${esc(r.lim)}</td>
+      <td><span style="color:${r.lv == null ? "var(--mut)" : LVCSS[r.lv]};font-weight:700">${r.lv == null ? "—" : LVTXT[r.lv]}</span>${r.txt ? `<div class="ref" style="white-space:normal">${esc(r.txt)}</div>` : ""}</td>
+      <td>${tagH(r.src)}</td><td class="ref">${esc(r.ref)}</td></tr>`).join("") + `</table>`;
+}
+
+function renderEnv() {
+  sampleLight();
+  const micLeq = mic.on && mic.sumT >= 1 ? 10 * Math.log10(mic.sumE / mic.sumT) : null;
+  const leq = micLeq ?? (inp.envLeqManual > 0 ? inp.envLeqManual : null);
+  const noise = ENV.evalNoise({ leq, lmax: mic.on ? mic.lmax : null, hours: inp.envHours || 8, task: inp.envNoiseTask, src: micLeq != null ? "MİKROFON" : "MANUEL" });
+  const light = ENV.evalLight({ lux: inp.envLux, task: inp.envLightTask, cam: camLight });
+  const therm = ENV.evalThermal({ ta: inp.envTa, tr: inp.envTr, rh: inp.envRh, vel: Math.max(inp.envVel, 0.05), met: inp.envMet, clo: inp.envClo, activity: inp.envActivity });
+  const air = ENV.evalAir({ co2: inp.envCo2, rh: inp.envRh, ta: inp.envTa });
+  lastEnv = { noise, light, therm, air };
+
+  $("noiseHead").innerHTML = envHeadH(noise, micLeq != null ? `Leq ${Math.round(mic.sumT)} sn ölçüm · ofset ${inp.envCal} dB` : "Leq");
+  const nowL = mic.on ? mic.l1 : null;
+  $("noiseBar").style.width = nowL == null ? "0" : `${Math.min(100, Math.max(0, (nowL - 30) / 70 * 100))}%`;
+  $("noiseBar").style.setProperty("--c", nowL == null ? "var(--ok)" : nowL >= 85 ? "var(--bad)" : nowL >= 70 ? "var(--warn)" : "var(--ok)");
+  $("noiseNow").textContent = nowL == null ? (mic.err || "mikrofon kapalı — alttaki MİKROFON düğmesi") : `ANLIK ${nowL.toFixed(1)} dB(A)${mic.lmax != null ? ` · MAKS ${mic.lmax.toFixed(1)}` : ""}`;
+  $("noiseTable").innerHTML = (mic.err ? `<div class="warnbox">${esc(mic.err)}</div>` : "") + envTableH(noise.rows);
+  $("lightHead").innerHTML = envHeadH(light, "TS EN 12464-1");
+  $("lightTable").innerHTML = envTableH(light.rows) + (DEMO ? `<div class="note" style="margin-top:6px">Demo modunda kamera görüntüsü yok; kamera ışık göstergesi gerçek kamerayla çalışır.</div>` : "");
+  $("thermHead").innerHTML = envHeadH(therm, "TS EN ISO 7730 · ASR A3.5");
+  $("thermTable").innerHTML = envTableH(therm.rows);
+  $("airHead").innerHTML = envHeadH(air, "ASR A3.6");
+  $("airTable").innerHTML = envTableH(air.rows);
+
+  const chip = (name, r) => `<div class="mh" style="--c:${r.na ? "var(--mut)" : LVCSS[r.level]}"><div><div class="msrc">${name}</div><div class="mlabel">${r.na ? "ÖLÇÜM YOK" : LVTXT[r.level]}</div></div></div>`;
+  $("envSummary").innerHTML = chip("GÜRÜLTÜ", noise) + chip("AYDINLATMA", light) + chip("ISIL KONFOR", therm) + chip("HAVA KALİTESİ", air);
+
+  const kvE = (id, r, txt) => { const el = $(id); el.textContent = txt; el.style.color = r.na ? "var(--mut)" : LVCSS[r.level]; };
+  kvE("kvNoise", noise, noise.na ? "--" : `${noise.score} dB(A)`);
+  kvE("kvLight", light, light.na ? "--" : inp.envLux > 0 ? `${light.score} lx` : LVTXT[light.level]);
+  kvE("kvTherm", therm, `${therm.score} · %${therm.ppd.toFixed(0)}`);
+}
+$("envSources").innerHTML = [
+  ["GÜRÜLTÜ — LEX,8h eylem/sınır değerleri", ENV.ENV_SOURCES.gurultu],
+  ["GÜRÜLTÜ — işin türüne göre ortam seviyesi", ENV.ENV_SOURCES.asr37],
+  ["AYDINLATMA — Ēm, UGR, Ra", ENV.ENV_SOURCES.en12464],
+  ["ISIL KONFOR — PMV / PPD", ENV.ENV_SOURCES.iso7730],
+  ["ISIL KONFOR — en düşük / yüksek sıcaklık", ENV.ENV_SOURCES.asr35],
+  ["HAVA KALİTESİ — CO₂, nem", ENV.ENV_SOURCES.asr36],
+  ["GENEL HÜKÜMLER", ENV.ENV_SOURCES.bina],
+].map(([k, s]) => `<div style="margin:3px 0"><b style="color:var(--lime)">${k}:</b> ${esc(s)}</div>`).join("");
+setInterval(renderEnv, 500);
+
+// ======================================================================
+// Zamanlı analiz (varsayılan 2 dk) ve yöntem karşılaştırması
+// ======================================================================
+const METHODS = [
+  { k: "reba",   name: "REBA",        sub: "Kurteş & Aydın (2024) tabloları", get: R => R.r24, hi: 8, top: 15, col: "#1f6feb",
+    what: "Tüm vücut duruşu + yük + kavrama + aktivite", cam: "gövde, boyun, bacak, üst/alt kol, bilek açıları" },
+  { k: "reba21", name: "REBA [A]",    sub: "Aydın (2021) tabloları", get: R => R.r21, hi: 8, top: 15, col: "#7aa7f5", dash: true,
+    what: "Aynı yöntem, diğer makalenin tablolarıyla", cam: "REBA ile aynı" },
+  { k: "rula",   name: "RULA",        sub: "Kurteş & Aydın (2024)", get: R => R.rula, hi: 5, top: 7, col: "#8e44ad",
+    what: "Üst ekstremite odaklı: kol, bilek, boyun, gövde + kas kullanımı + yük", cam: "üst/alt kol, bilek, boyun, gövde açıları" },
+  { k: "niosh",  name: "NIOSH",       sub: "Aydın (2021) · Kurteş & Aydın (2024)", get: R => R.niosh, hi: 3, top: 4, col: "#0f9d8a",
+    what: "Elle kaldırma: önerilen ağırlık sınırı (RWL) ve kaldırma indeksi (Kİ)", cam: "H, V, A (eller ve ayaklar görünürse), D" },
+  { k: "baua",   name: "BAuA LMM-SZ", sub: "Kurteş & Aydın (2024)", get: R => R.baua, hi: 25, top: 60, col: "#4b5563",
+    what: "İtme-çekme: araç/kütle, hız, beden konumu, koşullar, süre", cam: "yalnız beden konumu" },
+];
+const MAIN = ["reba", "rula", "niosh", "baua"];
+const LVN = ["DÜŞÜK", "ORTA", "YÜKSEK"];
+const run = { active: false, t0: 0, dur: 120, samples: [], ticks: 0, inp: null, startedAt: null, timer: null };
+let running = false, lastResult = null;
+
+function runStart() {
+  if (!running) { $("hint").textContent = "ÖNCE KAMERAYI BAŞLAT'A BASIN — analiz kamera verisiyle yapılır"; $("hint").style.color = "var(--bad)"; return; }
+  $("hint").style.color = "";
+  run.dur = Number($("runDur").value) || 120;
+  Object.assign(run, { active: true, t0: performance.now(), samples: [], ticks: 0, inp: { ...inp }, startedAt: new Date() });
+  $("runbox").classList.add("on");
+  $("runBtn").textContent = "■ ANALİZİ BİTİR"; $("runBtn").classList.remove("go");
+  clearInterval(run.timer); run.timer = setInterval(runTick, 500);
+}
+function runTick() {
+  const el = (performance.now() - run.t0) / 1000;
+  run.ticks++;
+  if (lastRisk && (DEMO || lastBody)) {
+    const s = { t: el };
+    for (const M of METHODS) { const r = M.get(lastRisk); const v = parseFloat(r.score); s[M.k] = isFinite(v) ? v : M.top * 2; s[M.k + "L"] = r.level; }
+    const b = lastBody;
+    s.trunk = b?.trunkFlex; s.neck = b?.neckFlex; s.uaL = b?.arm.l.flex; s.uaR = b?.arm.r.flex;
+    s.elL = b?.arm.l.elbowFlex; s.elR = b?.arm.r.elbowFlex;
+    run.samples.push(s);
+  }
+  $("runProg").style.width = `${Math.min(100, el / run.dur * 100)}%`;
+  $("runClock").textContent = `${fmt(el * 1000)} / ${fmt(run.dur * 1000)}`;
+  if (el >= run.dur) runFinish();
+}
+function runFinish() {
+  if (!run.active) return;
+  run.active = false; clearInterval(run.timer);
+  $("runbox").classList.remove("on");
+  $("runBtn").textContent = "▶ ANALİZ BAŞLAT"; $("runBtn").classList.add("go");
+  lastResult = analyse(run);
+  renderCompare(lastResult);
+  $("compare").scrollIntoView({ behavior: "smooth" });
+}
+$("runBtn").onclick = () => run.active ? runFinish() : runStart();
+$("runStop").onclick = runFinish;
+$("toCmp").onclick = () => $("compare").scrollIntoView({ behavior: "smooth" });
+
+// ---- istatistik ----
+const quant = (a, q) => { const s = [...a].sort((x, y) => x - y); const i = (s.length - 1) * q, lo = Math.floor(i); return s[lo] + (s[Math.ceil(i)] - s[lo]) * (i - lo); };
+const pearson = (a, b) => {
+  const ma = avg(a), mb = avg(b); let sab = 0, sa = 0, sb = 0;
+  for (let i = 0; i < a.length; i++) { const da = a[i] - ma, db = b[i] - mb; sab += da * db; sa += da * da; sb += db * db; }
+  return sa && sb ? sab / Math.sqrt(sa * sb) : null;
+};
+function analyse(r) {
+  const S = r.samples, n = S.length;
+  const res = { n, dur: S.length ? S[S.length - 1].t : 0, coverage: r.ticks ? n / r.ticks : 0, startedAt: r.startedAt, inp: r.inp, samples: S, m: {} };
+  if (!n) return res;
+  for (const M of METHODS) {
+    const v = S.map(s => s[M.k]), l = S.map(s => s[M.k + "L"]);
+    const pct = [0, 1, 2].map(k => l.filter(x => x === k).length / n * 100);
+    const dom = pct.indexOf(Math.max(...pct));
+    const sd = Math.sqrt(avg(v.map(x => (x - avg(v)) ** 2)));
+    const lastR = M.get(lastRisk);
+    res.m[M.k] = { mean: avg(v), med: quant(v, .5), p90: quant(v, .9), max: Math.max(...v), min: Math.min(...v), sd, pct, dom, worst: Math.max(...l), label: lastR.label };
+  }
+  res.agreeAll = S.filter(s => MAIN.every(k => s[k + "L"] === s.rebaL)).length / n * 100;
+  res.agreeRR = S.filter(s => s.rebaL === s.rulaL).length / n * 100;
+  res.rebaDiff = S.filter(s => s.reba !== s.reba21).length / n * 100;
+  res.rRR = pearson(S.map(s => s.reba), S.map(s => s.rula));
+  return res;
+}
+
+// ---- çizimler ----
+function canvasFor(id, h) {
+  const el = $(id), dpr = devicePixelRatio || 1, W = el.clientWidth;
+  el.style.height = h + "px"; el.width = W * dpr; el.height = h * dpr;
+  const g = el.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return [g, W, h];
+}
+function drawTimeline(res) {
+  const lane = 30, gap = 8, L = 120, R = 12, T = 6, rows = METHODS.length;
+  const H = T + rows * (lane + gap) + 22;
+  const [g, W] = canvasFor("cmpTimeline", H);
+  const pw = W - L - R, dur = Math.max(res.dur, 1), x = t => L + t / dur * pw;
+  const col = [cssv("--ok"), cssv("--warn"), cssv("--bad")];
+  g.font = "600 13px Rajdhani, sans-serif"; g.textBaseline = "middle";
+  METHODS.forEach((M, i) => {
+    const y = T + i * (lane + gap);
+    g.fillStyle = cssv("--fg"); g.fillText(M.name, 4, y + lane / 2);
+    g.fillStyle = cssv("--track"); g.fillRect(L, y, pw, lane);
+    const S = res.samples;
+    for (let j = 0; j < S.length; j++) {
+      const t0 = S[j].t, t1 = j + 1 < S.length ? S[j + 1].t : t0 + .5;
+      g.fillStyle = col[S[j][M.k + "L"]]; g.globalAlpha = .85;
+      g.fillRect(x(t0), y, Math.max(1, x(t1) - x(t0)) + .5, lane);
+    }
+    g.globalAlpha = 1;
+    // skor çizgisi (şerit içinde, kendi ölçeğinde)
+    g.strokeStyle = "rgba(0,0,0,.55)"; g.lineWidth = 1.4; g.beginPath();
+    S.forEach((s, j) => { const yy = y + lane - 3 - Math.min(1, s[M.k] / M.top) * (lane - 6); j ? g.lineTo(x(s.t), yy) : g.moveTo(x(s.t), yy); });
+    g.stroke();
+  });
+  g.fillStyle = cssv("--mut"); g.font = "12px 'Share Tech Mono', monospace"; g.textBaseline = "alphabetic";
+  const step = dur > 150 ? 30 : dur > 60 ? 15 : 5;
+  for (let s = 0; s <= dur + .01; s += step) { const xx = x(s); g.fillText(fmt(s * 1000), Math.min(xx - 12, W - 40), H - 4); }
+}
+function drawRatio(res) {
+  const H = 260, L = 44, R = 12, T = 12, B = 26;
+  const [g, W] = canvasFor("cmpRatio", H);
+  const pw = W - L - R, ph = H - T - B, dur = Math.max(res.dur, 1);
+  const ymax = Math.max(1.5, Math.ceil(Math.max(...METHODS.map(M => res.m[M.k].max / M.hi)) * 2) / 2);
+  const x = t => L + t / dur * pw, y = v => T + ph - Math.min(v, ymax) / ymax * ph;
+  g.strokeStyle = cssv("--line"); g.fillStyle = cssv("--mut"); g.font = "12px 'Share Tech Mono', monospace"; g.lineWidth = 1;
+  g.beginPath();
+  for (let v = 0; v <= ymax + 1e-9; v += .5) { g.moveTo(L, y(v)); g.lineTo(L + pw, y(v)); g.fillText(v.toFixed(1), 6, y(v) + 4); }
+  g.stroke();
+  g.fillStyle = "rgba(198,40,40,.07)"; g.fillRect(L, y(ymax), pw, y(1) - y(ymax));
+  g.strokeStyle = cssv("--bad"); g.setLineDash([6, 4]); g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(L, y(1)); g.lineTo(L + pw, y(1)); g.stroke(); g.setLineDash([]);
+  g.fillStyle = cssv("--bad"); g.font = "700 12px Rajdhani, sans-serif"; g.fillText("YÜKSEK RİSK EŞİĞİ = 1,0", L + 6, y(1) - 5);
+  for (const M of METHODS) {
+    g.strokeStyle = M.col; g.lineWidth = M.dash ? 1.5 : 2.4; g.setLineDash(M.dash ? [5, 4] : []);
+    g.beginPath(); res.samples.forEach((s, j) => { const yy = y(s[M.k] / M.hi); j ? g.lineTo(x(s.t), yy) : g.moveTo(x(s.t), yy); }); g.stroke();
+  }
+  g.setLineDash([]);
+  g.fillStyle = cssv("--mut"); g.font = "12px 'Share Tech Mono', monospace";
+  const step = dur > 150 ? 30 : dur > 60 ? 15 : 5;
+  for (let s = 0; s <= dur + .01; s += step) g.fillText(fmt(s * 1000), Math.min(x(s) - 12, W - 40), H - 6);
+}
+
+// ---- rapor ----
+const f2 = (v, d = 1) => (v == null || !isFinite(v)) ? "—" : v.toFixed(d).replace(".", ",");
+function renderCompare(res) {
+  if (!res.n) { $("cmpBody").innerHTML = `<div class="empty">Analiz süresince vücut algılanamadı; kayıt boş. Kameranın sizi gördüğünden emin olup tekrar deneyin.</div>`; return; }
+  const dec = k => k === "niosh" ? 2 : 1;
+  const stackH = p => `<div class="stack">${p.map((v, i) => `<i style="width:${v}%;background:${LVCSS[i]}" title="${LVN[i]} %${v.toFixed(0)}"></i>`).join("")}</div>`;
+  const cards = METHODS.filter(M => M.k !== "reba21").map(M => { const s = res.m[M.k];
+    return `<div class="mc" style="--c:${LVCSS[s.dom]}">
+      <div class="n">${M.name}</div><div class="s">${M.sub}</div>
+      <div class="v">${LVN[s.dom]} RİSK</div><div class="s">süre payı %${s.pct[s.dom].toFixed(0)} · en kötü an: <b style="color:${LVCSS[s.worst]}">${LVN[s.worst]}</b></div>
+      <div class="st"><div><b>${f2(s.med, dec(M.k))}</b><span>MEDYAN</span></div><div><b>${f2(s.mean, dec(M.k))}</b><span>ORTALAMA</span></div><div><b>${f2(s.max, dec(M.k))}</b><span>MAKS</span></div></div>
+      ${stackH(s.pct)}
+      <div class="s" style="margin-top:6px">${esc(M.what)}</div></div>`; }).join("");
+
+  const rows = METHODS.map(M => { const s = res.m[M.k];
+    return `<tr><td><b>${M.name}</b><div class="s" style="font-size:12px;color:var(--mut)">${M.sub}</div></td>
+      <td class="num">${f2(s.mean, dec(M.k))}</td><td class="num">${f2(s.med, dec(M.k))}</td><td class="num">${f2(s.p90, dec(M.k))}</td><td class="num">${f2(s.max, dec(M.k))}</td>
+      <td style="min-width:160px">${stackH(s.pct)}<div style="font-size:12px;color:var(--mut);margin-top:2px">%${s.pct[0].toFixed(0)} · %${s.pct[1].toFixed(0)} · %${s.pct[2].toFixed(0)}</div></td>
+      <td><span class="pill" style="--c:${LVCSS[s.dom]}">${LVN[s.dom]}</span></td>
+      <td style="font-size:13px">${esc(M.cam)}</td></tr>`; }).join("");
+
+  // yorumlar
+  const ins = [];
+  const hiMost = MAIN.map(k => [k, res.m[k].pct[2]]).sort((a, b) => b[1] - a[1])[0];
+  const nm = k => METHODS.find(M => M.k === k).name;
+  if (hiMost[1] > 0) ins.push(`<b>En temkinli yöntem ${nm(hiMost[0])}</b> — YÜKSEK risk süre payı: %${hiMost[1].toFixed(0)}.`);
+  else ins.push(`Analiz boyunca hiçbir yöntem YÜKSEK risk seviyesine çıkmadı.`);
+  ins.push(`<b>REBA ile RULA'nın</b> (ikisi de duruş temelli) aynı risk seviyesini verdiği süre payı: <b>%${res.agreeRR.toFixed(0)}</b>` +
+    (res.rRR != null ? `; skorlarının birlikte değişimi r = ${f2(res.rRR, 2)}.` : "; skorlardan biri sabit kaldığı için korelasyon hesaplanamadı."));
+  ins.push(`Dört yöntemin de aynı seviyede olduğu süre payı: <b>%${res.agreeAll.toFixed(0)}</b>. Yöntemler farklı risk türlerini (duruş, kaldırma, itme-çekme) ölçtüğü için tam uyum beklenmez.`);
+  if (res.rebaDiff > 0) ins.push(`İki makalenin REBA tablolarının farklı skor verdiği süre payı: %${res.rebaDiff.toFixed(0)} (ayrıntı: Yöntemler → REBA → Adım adım hesap).`);
+  for (const k of ["niosh", "baua"]) if (res.m[k].sd < 1e-6) ins.push(`<b>${nm(k)}</b> skoru analiz boyunca sabit kaldı (${f2(res.m[k].mean, k === "niosh" ? 2 : 1)}). Bu yöntem ağırlıklı olarak görev girdilerine (${k === "niosh" ? "yük, sıklık, süre, tutma" : "araç, kütle, hız, koşul, süre"}) dayanır; görevinizde ${k === "niosh" ? "kaldırma" : "itme-çekme"} yoksa bu sonucu yorumlamayın ya da girdileri gerçek göreve göre düzenleyin.`);
+  if (res.coverage < .8) ins.push(`<span style="color:var(--bad)">Uyarı: vücudun algılandığı süre payı yalnız %${(res.coverage * 100).toFixed(0)}; sonuçlar eksik olabilir.</span>`);
+
+  const I = res.inp;
+  $("cmpBody").innerHTML = `
+    <div class="note" style="margin-top:10px">Başlangıç ${res.startedAt.toLocaleTimeString("tr-TR")} · süre ${fmt(res.dur * 1000)} · ${res.n} örnek (saniyede 2) · vücut algılama %${(res.coverage * 100).toFixed(0)}
+      · görev girdileri: yük ${I.loadKg} kg, NIOSH yük ${I.nWeight} kg / ${I.nFreq} kez·dk⁻¹, kavrama ${I.coupling}</div>
+    <div class="cmp-cards">${cards}</div>
+    <div class="rgrid">
+      <div class="panel wide">
+        <div class="ph"><span class="t">ZAMAN ÇİZELGESİ</span><span class="tag">her şerit bir yöntem · renk = risk seviyesi · siyah çizgi = skor</span></div>
+        <div class="cmp-legend"><span><i style="background:var(--ok)"></i>DÜŞÜK</span><span><i style="background:var(--warn)"></i>ORTA</span><span><i style="background:var(--bad)"></i>YÜKSEK</span></div>
+        <canvas class="cmpchart" id="cmpTimeline"></canvas>
+      </div>
+      <div class="panel wide">
+        <div class="ph"><span class="t">ORTAK ÖLÇEKTE SKORLAR</span><span class="tag">skor ÷ yöntemin yüksek risk eşiği · 1,0 üstü = yüksek risk</span></div>
+        <div class="cmp-legend">${METHODS.map(M => `<span><i style="background:${M.col}"></i>${M.name} (eşik ${String(M.hi).replace(".", ",")})</span>`).join("")}</div>
+        <canvas class="cmpchart" id="cmpRatio"></canvas>
+      </div>
+      <div class="panel wide">
+        <div class="ph"><span class="t">KARŞILAŞTIRMA TABLOSU</span></div>
+        <table class="cmp"><tr><th>YÖNTEM</th><th style="text-align:right">ORT.</th><th style="text-align:right">MEDYAN</th><th style="text-align:right">%90</th><th style="text-align:right">MAKS</th>
+          <th>SÜRE DAĞILIMI (DÜŞÜK · ORTA · YÜKSEK)</th><th>BASKIN SONUÇ</th><th>KAMERADAN GELEN</th></tr>${rows}</table>
+        <div class="note" style="margin-top:8px">Seviye eşlemesi: REBA 1–3 düşük, 4–7 orta, 8+ yüksek (Tablo 4 / Tablo 7) · RULA 1–2 düşük, 3–4 orta, 5+ yüksek (Tablo 8) ·
+          NIOSH Kİ ≤1 düşük, 1–3 orta, &gt;3 yüksek · BAuA &lt;10 düşük, 10–25 orta, ≥25 yüksek (Tablo 18).</div>
+      </div>
+      <div class="panel wide">
+        <div class="ph"><span class="t">YORUM</span></div>
+        <ul class="insight">${ins.map(x => `<li>${x}</li>`).join("")}</ul>
+        <div style="display:flex; gap:10px; margin-top:8px">
+          <button class="btn" id="cmpCsv" type="button">CSV İNDİR</button>
+          <button class="btn" id="cmpAgain" type="button">YENİ ANALİZ</button>
+        </div>
+      </div>
+    </div>`;
+  drawTimeline(res); drawRatio(res);
+  $("cmpCsv").onclick = () => downloadCsv(res);
+  $("cmpAgain").onclick = () => { $("stage").scrollIntoView({ behavior: "smooth" }); runStart(); };
+}
+function downloadCsv(res) {
+  const cols = ["t", ...METHODS.flatMap(M => [M.k, M.k + "L"]), "trunk", "neck", "uaL", "uaR", "elL", "elR"];
+  const lines = [cols.join(";"), ...res.samples.map(s => cols.map(c => s[c] == null ? "" : String(typeof s[c] === "number" ? Math.round(s[c] * 100) / 100 : s[c]).replace(".", ",")).join(";"))];
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv" }));
+  a.download = `ergonomi_analiz_${res.startedAt.toISOString().slice(0, 16).replace(/[:T]/g, "-")}.csv`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+addEventListener("resize", () => { if (lastResult?.n) { drawTimeline(lastResult); drawRatio(lastResult); } });
+
+// ---- tema ----
+function setTheme(dark) {
+  document.documentElement.classList.toggle("dark", dark);
+  $("theme").textContent = dark ? "AÇIK TEMA" : "KOYU TEMA";
+  localStorage.setItem("ergo-theme", dark ? "dark" : "light");
+  legendSig = ""; if (lastResult?.n) { drawTimeline(lastResult); drawRatio(lastResult); }
+}
+$("theme").onclick = () => setTheme(!document.documentElement.classList.contains("dark"));
+setTheme(localStorage.getItem("ergo-theme") === "dark");
+
+// ======================================================================
+// Kontroller
+// ======================================================================
+function hint() {
+  $("hint").textContent = mode === "side"
+    ? "YAN MOD · kamerayı yanınıza koyun; kulak, omuz, kalça ve kol görünmeli"
+    : calib ? "ÖN MOD · kalibre edildi · kollarınız kadrajda olursa kol açıları da ölçülür"
+            : "ÖN MOD · dik oturup KALİBRE ET'e basın · kollarınız kadrajda olsun";
+  if (mode === "side") $("hint").textContent += " · KALİBRE ET boyun/gövde nötr açısını kaydeder";
+}
+function setMode(m) {
+  mode = m; for (const k in ema) delete ema[k]; badSince = null;
+  $("mFront").classList.toggle("on", m === "front"); $("mSide").classList.toggle("on", m === "side");
+  $("roMode").textContent = $("postTag").textContent = m === "front" ? "ÖN" : "YAN";
+  buildPanels(); hint();
+}
+$("mFront").onclick = () => setMode("front");
+$("mSide").onclick = () => setMode("side");
+$("calib").onclick = () => { calibSamples = []; calibBody = []; calibUntil = performance.now() + 2000; };
+$("toRisk").onclick = () => $("risk").scrollIntoView({ behavior: "smooth" });
+$("toEnv").onclick = () => $("env").scrollIntoView({ behavior: "smooth" });
+$("reset").onclick = () => { goodT = badT = sessT = 0; badSince = null; history.length = 0; };
+$("sound").onclick = () => { soundOn = !soundOn; $("sound").textContent = `SES: ${soundOn ? "AÇIK" : "KAPALI"}`; $("sound").classList.toggle("on", soundOn); };
+$("alertTag").textContent = `UYARI ${ALERT_SEC} SN`;
+
+$("start").onclick = async () => {
+  const btn = $("start"); btn.disabled = true;
+  $("idle").querySelector(".big").textContent = "MODEL YÜKLENİYOR…";
+  if (DEMO) {
+    $("idle").remove(); btn.textContent = "DEMO"; btn.classList.remove("on");
+    audioCtx = new AudioContext(); running = true; requestAnimationFrame(loop); return;
+  }
+  const big = $("idle").querySelector(".big"), small = $("idle").querySelector(".small");
+  const fail = (title, msg) => { big.textContent = title; small.innerHTML = msg; btn.disabled = false; console.error(title, msg); };
+
+  // 1) Önce kamera: izin penceresi hemen çıksın
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia)
+    return fail("KAMERA KULLANILAMIYOR", "Kamera yalnızca güvenli bağlantıda (https ya da bu bilgisayarda 127.0.0.1) açılır. Sayfayı bu adreslerden birinden açın.");
+  big.textContent = "KAMERA İZNİ BEKLENİYOR…";
+  small.textContent = "Tarayıcının sorduğu kamera iznine 'İzin ver' deyin";
+  try {
+    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    await video.play();
+  } catch (e) {
+    const why = {
+      NotAllowedError: "Kamera izni reddedildi. Adres çubuğunun solundaki simgeye tıklayıp <b>Kamera → İzin ver</b> seçin ve sayfayı yenileyin.",
+      NotReadableError: "Kamera başka bir uygulama tarafından kullanılıyor (Teams, Zoom, Python postur.py, başka bir sekme…). Onu kapatıp tekrar deneyin.",
+      NotFoundError: "Bilgisayarda kamera bulunamadı.",
+      OverconstrainedError: "Kamera istenen çözünürlüğü desteklemiyor.",
+    }[e.name] ?? `${e.name}: ${e.message}`;
+    return fail("KAMERA AÇILAMADI", why);
+  }
+
+  // 2) Poz modeli: önce GPU, olmazsa CPU
+  big.textContent = "MODEL YÜKLENİYOR…"; small.textContent = "ilk açılışta internetten ~9 MB indirilir";
+  try {
+    ({ PoseLandmarker, FilesetResolver } = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/vision_bundle.mjs"));
+  } catch (e) {
+    return fail("MEDIAPIPE İNDİRİLEMEDİ", `cdn.jsdelivr.net erişilemiyor (internet, VPN, reklam engelleyici ya da kurum güvenlik duvarı). (${esc(e.message || e)})`);
+  }
+  try {
+    const fileset = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm");
+    const make = delegate => PoseLandmarker.createFromOptions(fileset, {
+      baseOptions: {
+        modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task",
+        delegate },
+      runningMode: "VIDEO", numPoses: 1,
+    });
+    try { landmarker = await make("GPU"); }
+    catch (e) { console.warn("GPU başarısız, CPU deneniyor:", e); landmarker = await make("CPU"); }
+  } catch (e) {
+    return fail("MODEL YÜKLENEMEDİ", `İnternet bağlantısını kontrol edin. (${esc(e.message || e)})`);
+  }
+
+  audioCtx = new AudioContext();
+  $("idle").remove();
+  btn.textContent = "ÇALIŞIYOR"; btn.classList.remove("on");
+  running = true; requestAnimationFrame(loop);
+};
+
+buildPanels(); hint();
+$("srcA").textContent = RISK.SOURCES.A.full;
+$("srcB").textContent = RISK.SOURCES.B.full;
+buildForms(); renderRisk(); renderEnv();
+// ======================================================================
+// Site: menü, giriş düğmeleri, fiyatlandırma
+// ======================================================================
+const toast = msg => { const t = $("toast"); t.innerHTML = msg; t.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), 4200); };
+const goApp = () => { $("app").scrollIntoView({ behavior: "smooth" }); if (!running && !$("start").disabled) setTimeout(() => $("start").click(), 450); };
+$("heroStart").onclick = goApp;
+$("navStart").onclick = e => { e.preventDefault(); goApp(); };
+if (DEMO && location.hash === "#app") setTimeout(() => $("start").click(), 300);
+
+const navLinks = [...document.querySelectorAll(".topnav nav a")];
+const spy = new IntersectionObserver(es => {
+  for (const e of es) if (e.isIntersecting) navLinks.forEach(a => a.classList.toggle("act", a.getAttribute("href") === "#" + e.target.id));
+}, { rootMargin: "-45% 0px -50% 0px" });
+for (const id of ["home", "how", "app", "compare", "risk", "env", "pricing"]) { const el = $(id); if (el) spy.observe(el); }
+
+const tl = n => n.toLocaleString("tr-TR");
+function renderPrices(b) {
+  document.querySelectorAll("#bill button").forEach(x => x.classList.toggle("on", x.dataset.b === b));
+  document.querySelectorAll(".plan").forEach(p => {
+    const el = p.querySelector(".price"), m = +el.dataset.m, y = +el.dataset.y;
+    if (!m) { el.innerHTML = `₺0<small> /ay</small>`; p.querySelector(".yr").textContent = "her zaman ücretsiz"; return; }
+    el.innerHTML = b === "m" ? `₺${tl(m)}<small> /ay</small>` : `₺${tl(Math.round(y / 12))}<small> /ay</small>`;
+    p.querySelector(".yr").textContent = b === "m" ? "aylık faturalandırılır" : `yılda ₺${tl(y)} · ₺${tl(m * 12 - y)} tasarruf`;
+  });
+}
+document.querySelectorAll("#bill button").forEach(x => x.onclick = () => renderPrices(x.dataset.b));
+renderPrices("m");
+document.querySelectorAll("[data-plan]").forEach(b => b.onclick = () => {
+  if (b.dataset.plan === "Başlangıç") return goApp();
+  toast(`<b>${b.dataset.plan}</b> planı için ödeme altyapısı henüz bağlı değil. Bu sürümde tüm özellikler ücretsiz açık.`);
+});
+
+window.__appReady = true;
+</script>
+</body>
+</html>
