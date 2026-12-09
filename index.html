@@ -8,6 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="ErgoVizyon">
+<meta name="app-version" content="20261209-1508">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>ErgoVizyon · Ergonomik Risk Analizi</title>
@@ -2168,6 +2169,31 @@ document.querySelectorAll("[data-plan]").forEach(b => b.onclick = () => {
   toast(`<b>${b.dataset.plan}</b> planı için ödeme altyapısı henüz bağlı değil. Bu sürümde tüm özellikler ücretsiz açık.`);
 });
 
+// ---- Otomatik güncelleme: sunucudaki sürüm farklıysa sayfayı önbelleği atlayarak yenile ----
+(() => {
+  if (!/^https:/.test(location.protocol)) return;
+  const cur = document.querySelector('meta[name="app-version"]')?.content;
+  let busy = false;
+  async function checkUpdate() {
+    if (busy || document.hidden) return; busy = true;
+    try {
+      const html = await fetch("index.html?_=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "");
+      const nv = (html.match(/name="app-version" content="([^"]+)"/) || [])[1];
+      if (nv && nv !== cur && sessionStorage.getItem("ergo-upd") !== nv) {
+        sessionStorage.setItem("ergo-upd", nv);
+        const go = () => location.replace("index.html?v=" + encodeURIComponent(nv) + location.hash);
+        if (typeof running !== "undefined" && running) {
+          toast("Yeni sürüm hazır · güncellemek için dokunun");
+          const t = $("toast"); if (t) t.onclick = go;
+        } else go();
+      }
+    } catch (e) {}
+    busy = false;
+  }
+  checkUpdate();
+  document.addEventListener("visibilitychange", checkUpdate);
+  setInterval(checkUpdate, 5 * 60 * 1000);
+})();
 window.__appReady = true;
 </script>
 </body>
