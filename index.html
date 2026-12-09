@@ -400,7 +400,7 @@
     .screen { height:auto; }
     .stats div { padding:0 14px; }
     .glass { width:190px; font-size:11.5px; }
-    .stage { aspect-ratio:16/9; }
+    .stage { aspect-ratio:var(--ar, 16/9); max-height:82vh; margin:0 auto; width:100%; }
     .charts { grid-template-columns:1fr; height:auto; order:3; }
     .main { display:contents; }
     .screen > header { order:0; } .main > .stage { order:1; } .screen > .bar { order:2; } .main > .side { order:3; } .charts { order:4 !important; }
@@ -1208,8 +1208,8 @@ function loop() {
   fps = fps ? fps + 0.05 * (1000 / Math.max(dt, 1) - fps) : 30;
   if (srcReady()) {
     const [W, H] = srcSize();
-    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-    S = W / 1280;
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; cv.parentElement.style.setProperty("--ar", W + " / " + H); }
+    S = Math.min(W, H) / 720;
     const ts = Math.max(Math.round(now), lastTs + 1); lastTs = ts;
     const res = DEMO ? demoLandmarks(now) : landmarker.detectForVideo(video, ts);
     drawBackdrop(W, H, now);
@@ -2093,7 +2093,7 @@ $("start").onclick = async () => {
   big.textContent = "KAMERA İZNİ BEKLENİYOR…";
   small.textContent = "Tarayıcının sorduğu kamera iznine 'İzin ver' deyin";
   try {
-    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ facingMode: "user" }, innerHeight > innerWidth && innerWidth < 900 ? { width: { ideal: 720 }, height: { ideal: 1280 } } : { width: { ideal: 1280 }, height: { ideal: 720 } }), audio: false });
     await video.play();
   } catch (e) {
     const why = {
