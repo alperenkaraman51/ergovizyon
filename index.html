@@ -154,7 +154,11 @@
   .stage canvas { width:100%; height:100%; object-fit:contain; display:block; }
   .idle { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; text-align:center; }
   .idle .big { font-size:26px; letter-spacing:2px; color:#ff7a2f; font-weight:800; }
-  .idle .small { font-size:14px; color:#cfd8c4; letter-spacing:1px; }
+  .idle .small { font-size:14px; color:#cfd8c4; letter-spacing:1px; padding:0 18px; }
+  .idle { z-index:2; }
+  .idle-go { font-size:18px !important; padding:16px 30px !important; box-shadow:0 10px 30px rgba(242,106,27,.45) !important; margin-bottom:6px; }
+  .idle-go .cam-ic { color:#fff; font-size:13px; animation:blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity:.25; } }
 
   .status { border:1px solid var(--line); padding:10px; text-align:center; }
   .status .lv { font-size:34px; font-weight:700; letter-spacing:6px; color:var(--c, var(--mut)); text-shadow:0 0 14px var(--c, transparent); }
@@ -397,7 +401,13 @@
     .stats div { padding:0 14px; }
     .glass { width:190px; font-size:11.5px; }
     .stage { aspect-ratio:16/9; }
-    .charts { grid-template-columns:1fr; height:auto; }
+    .charts { grid-template-columns:1fr; height:auto; order:3; }
+    .main { display:contents; }
+    .screen > header { order:0; } .main > .stage { order:1; } .screen > .bar { order:2; } .main > .side { order:3; } .charts { order:4 !important; }
+    .bar { gap:6px; } .bar button, .bar select { padding:7px 11px !important; font-size:12px !important; }
+    .bar .hint { text-align:left; flex-basis:100%; }
+    .idle .big { font-size:18px; } .idle .small { font-size:12px; }
+    .idle-go { font-size:16px !important; padding:13px 24px !important; }
     .charts .panel { height:170px; }
     .plans, .steps { grid-template-columns:1fr; }
     .mtabs { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; }
@@ -533,8 +543,9 @@
       <button id="runStop" type="button">DURDUR</button>
     </div>
     <div class="idle" id="idle">
+      <button class="cta idle-go" id="idleStart" type="button"><span class="cam-ic">●</span> Kamerayı Başlat</button>
       <div class="big">SİSTEM HAZIR</div>
-      <div class="small">Alttaki <b style="color:var(--lime)">KAMERAYI BAŞLAT</b> düğmesine basın · görüntü yalnızca tarayıcınızda işlenir</div>
+      <div class="small">Görüntü yalnızca cihazınızda işlenir, hiçbir yere gönderilmez</div>
     </div>
   </div>
 
@@ -2065,15 +2076,16 @@ $("reset").onclick = () => { goodT = badT = sessT = 0; badSince = null; history.
 $("sound").onclick = () => { soundOn = !soundOn; $("sound").textContent = `SES: ${soundOn ? "AÇIK" : "KAPALI"}`; $("sound").classList.toggle("on", soundOn); };
 $("alertTag").textContent = `UYARI ${ALERT_SEC} SN`;
 
+$("idleStart").onclick = () => $("start").click();
 $("start").onclick = async () => {
-  const btn = $("start"); btn.disabled = true;
+  const btn = $("start"); if (btn.disabled) return; btn.disabled = true; $("idleStart").style.display = "none";
   $("idle").querySelector(".big").textContent = "MODEL YÜKLENİYOR…";
   if (DEMO) {
     $("idle").remove(); btn.textContent = "DEMO"; btn.classList.remove("on");
     audioCtx = new AudioContext(); running = true; requestAnimationFrame(loop); return;
   }
   const big = $("idle").querySelector(".big"), small = $("idle").querySelector(".small");
-  const fail = (title, msg) => { big.textContent = title; small.innerHTML = msg; btn.disabled = false; console.error(title, msg); };
+  const fail = (title, msg) => { big.textContent = title; small.innerHTML = msg; btn.disabled = false; $("idleStart").style.display = ""; $("idleStart").lastChild.textContent = " Tekrar Dene"; console.error(title, msg); };
 
   // 1) Önce kamera: izin penceresi hemen çıksın
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia)
@@ -2085,7 +2097,7 @@ $("start").onclick = async () => {
     await video.play();
   } catch (e) {
     const why = {
-      NotAllowedError: "Kamera izni reddedildi. Adres çubuğunun solundaki simgeye tıklayıp <b>Kamera → İzin ver</b> seçin ve sayfayı yenileyin.",
+      NotAllowedError: /iPhone|iPad/.test(navigator.userAgent) ? "Kamera izni reddedildi. Safari'de adres çubuğundaki <b>aA → Web Sitesi Ayarları → Kamera → İzin Ver</b> seçin ve sayfayı yenileyin. Ana ekrandan açtıysanız <b>Ayarlar → Safari → Kamera</b>." : "Kamera izni reddedildi. Adres çubuğunun solundaki simgeye tıklayıp <b>Kamera → İzin ver</b> seçin ve sayfayı yenileyin.",
       NotReadableError: "Kamera başka bir uygulama tarafından kullanılıyor (Teams, Zoom, Python postur.py, başka bir sekme…). Onu kapatıp tekrar deneyin.",
       NotFoundError: "Bilgisayarda kamera bulunamadı.",
       OverconstrainedError: "Kamera istenen çözünürlüğü desteklemiyor.",
